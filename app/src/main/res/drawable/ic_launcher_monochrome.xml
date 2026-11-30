@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist monochrome flame merged with leaf cutout -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,23 C54,23 68,36 73,50 C77,62 71,77 59,81 C55,82.5 51,82.5 47,81 C36,77 32,63 36,51 C38,44 42,39 44,36 C43.5,41 45.5,44.5 48.5,45.5 C47.5,38 50,30 54,23 Z M51,76 C51,76 47,64 52.5,53.5 C57,45 66,43 66,43 C66,43 68,53 62.5,62.5 C58,70 51,76 51,76 Z" />
+</vector>

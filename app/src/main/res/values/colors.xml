@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="caloriefit_green_primary">#FF087D43</color>
+    <color name="caloriefit_green_dark">#FF055A2F</color>
+    <color name="caloriefit_mint_soft">#FFEAF8F0</color>
+    <color name="caloriefit_text_dark">#FF172B22</color>
+</resources>

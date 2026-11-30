@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7FCF9" />
+      <stop offset="100%" stop-color="#E6F6EC" />
+    </linearGradient>
+    <linearGradient id="flameGrad" x1="38" y1="25" x2="68" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E9652" />
+      <stop offset="100%" stop-color="#066335" />
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#bgGrad)" />
+  <path
+    d="M54,23 C54,23 68,36 73,50 C77,62 71,77 59,81 C55,82.5 51,82.5 47,81 C36,77 32,63 36,51 C38,44 42,39 44,36 C43.5,41 45.5,44.5 48.5,45.5 C47.5,38 50,30 54,23 Z"
+    fill="url(#flameGrad)" />
+  <path
+    d="M51,76 C51,76 47,64 52.5,53.5 C57,45 66,43 66,43 C66,43 68,53 62.5,62.5 C58,70 51,76 51,76 Z"
+    fill="#25C96E" />
+  <path
+    d="M51.5,74.5 Q56.5,61 63.5,47"
+    fill="none"
+    stroke="#F2FBF6"
+    stroke-width="2.2"
+    stroke-linecap="round" />
+</svg>

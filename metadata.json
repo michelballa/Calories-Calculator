@@ -1,0 +1,6 @@
+{
+  "name": "CalorieFit",
+  "description": "Offline-first native Android calorie calculator, food diary, macronutrient, and weight progress tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
