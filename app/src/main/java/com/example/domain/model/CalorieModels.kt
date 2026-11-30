@@ -126,6 +126,7 @@ data class CalorieCalculationResult(
     val macroTargets: MacroTargets,
     val safeguardApplied: Boolean,
     val safeguardReason: String? = null,
+    val age: Int = 28,
     val weightKg: Double = 70.0,
     val heightCm: Double = 175.0,
     val targetWeightKg: Double? = null

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.domain.calculator.CalorieCalculator
 import com.example.domain.calculator.WhoGuidelinesAnalyzer
 import com.example.domain.model.CalorieCalculationResult
 import com.example.domain.model.UnitSystem
@@ -49,9 +50,10 @@ import com.example.ui.components.CalorieFitOutlinedButton
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.MacroDonutChart
 import com.example.ui.components.formatCalories
-import com.example.ui.components.formatWeightDisplay
 import com.example.ui.theme.BrandGreen
 import com.example.ui.theme.CarbsAmber
+import com.example.ui.theme.ErrorRed
+import com.example.ui.theme.ErrorRedBg
 import com.example.ui.theme.FatGold
 import com.example.ui.theme.ProteinPurple
 import com.example.ui.theme.SoftMint
@@ -257,118 +259,129 @@ fun CalculationResultsScreen(
                 }
             }
 
-            // WHO Nutrition & BMI Analysis Card
-            val bmiAssessment = remember(result) {
-                WhoGuidelinesAnalyzer.assessBmi(
+            // WHO Health, Weight Status & Personalized Recommendations Card
+            val whoRecommendation = remember(result, unitSystem) {
+                WhoGuidelinesAnalyzer.recommendForProfile(
                     weightKg = result.weightKg,
                     heightCm = result.heightCm,
-                    targetWeightKg = result.targetWeightKg
+                    age = result.age,
+                    targetWeightKg = result.targetWeightKg,
+                    selectedGoal = result.weightGoal,
+                    unitSystem = unitSystem
                 )
             }
+            val bmiAssessment = whoRecommendation.bmiAssessment
             val nutritionAssessment = remember(result) {
                 WhoGuidelinesAnalyzer.assessTargetNutrition(
                     macroTargets = result.macroTargets,
                     weightKg = result.weightKg
                 )
             }
+            val (bmiBadgeBg, bmiBadgeFg) = when (bmiAssessment.category) {
+                WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL -> SoftMint to BrandGreen
+                WhoGuidelinesAnalyzer.WhoBmiCategory.UNDERWEIGHT,
+                WhoGuidelinesAnalyzer.WhoBmiCategory.OVERWEIGHT -> WarningAmberBg to Color(0xFF78350F)
+                WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_1,
+                WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_2,
+                WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3 -> ErrorRedBg to ErrorRed
+            }
+            val unitLabel = if (unitSystem == UnitSystem.METRIC) "kg" else "lb"
+            val healthyMin = if (unitSystem == UnitSystem.METRIC) bmiAssessment.minHealthyWeightKg else CalorieCalculator.kgToLb(bmiAssessment.minHealthyWeightKg)
+            val healthyMax = if (unitSystem == UnitSystem.METRIC) bmiAssessment.maxHealthyWeightKg else CalorieCalculator.kgToLb(bmiAssessment.maxHealthyWeightKg)
+
             CalorieFitCard(
                 modifier = Modifier.testTag("results_who_analysis_card")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.HealthAndSafety,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "WHO Health & Nutrition Analysis",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "WHO Adult BMI",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.HealthAndSafety,
+                            contentDescription = null,
+                            tint = bmiBadgeFg
                         )
                         Text(
-                            text = "${String.format(Locale.US, "%.1f", bmiAssessment.bmi)} kg/m² · ${bmiAssessment.category.label}",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            text = "WHO Weight Status",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (bmiAssessment.category == WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL) {
-                            SoftMint
-                        } else {
-                            WarningAmberBg
-                        }
+                        color = bmiBadgeBg
                     ) {
                         Text(
-                            text = "BMI ${bmiAssessment.category.rangeLabel}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (bmiAssessment.category == WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL) {
-                                BrandGreen
-                            } else {
-                                Color(0xFF78350F)
-                            },
+                            text = "${bmiAssessment.category.label} · ${String.format(Locale.US, "%.1f", bmiAssessment.bmi)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = bmiBadgeFg,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "WHO healthy weight range for height: " +
-                        "${formatWeightDisplay(bmiAssessment.minHealthyWeightKg, unitSystem)} – " +
-                        formatWeightDisplay(bmiAssessment.maxHealthyWeightKg, unitSystem),
+                    text = "Healthy range: ${String.format(Locale.US, "%.1f", healthyMin)}–${String.format(Locale.US, "%.1f", healthyMax)} $unitLabel · Age ${result.age}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (bmiAssessment.isTargetBelowHealthyFloor) {
+                if (whoRecommendation.goalAlignmentNote != null) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Note: Target weight is below WHO normal BMI floor (18.5).",
+                        text = whoRecommendation.goalAlignmentNote,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = WarningAmber
                     )
                 }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 10.dp),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val activityLine = if (whoRecommendation.ageGroup == WhoGuidelinesAnalyzer.WhoAgeGroup.OLDER_ADULT) {
+                        "Activity: 150–300 min/wk aerobic + balance/strength"
+                    } else {
+                        "Activity: 150–300 min/wk moderate + strength 2d/wk"
+                    }
+                    val fatOk = nutritionAssessment.meetsFatCap
+                    val proteinOk = nutritionAssessment.meetsProteinMinimum
+                    val dietLine = "Diet: Fat ${nutritionAssessment.fatPercent}% (<=30%) · Protein ${nutritionAssessment.proteinTargetGrams}g (>=${nutritionAssessment.proteinMinimumGrams}g)"
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    nutritionAssessment.guidanceNotes.forEachIndexed { idx, note ->
-                        val ok = if (idx == 0) nutritionAssessment.meetsFatCap else nutritionAssessment.meetsProteinMinimum
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
-                                contentDescription = null,
-                                tint = if (ok) BrandGreen else WarningAmber,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = note,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (fatOk && proteinOk) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = if (fatOk && proteinOk) BrandGreen else WarningAmber,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = dietLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = activityLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

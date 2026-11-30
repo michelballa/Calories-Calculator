@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Height
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
@@ -42,17 +43,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.domain.calculator.CalorieCalculator
+import com.example.domain.calculator.WhoGuidelinesAnalyzer
 import com.example.domain.model.BmrFormula
 import com.example.domain.model.Sex
 import com.example.domain.model.UnitSystem
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.StepProgressHeader
+import com.example.ui.theme.BrandGreen
+import com.example.ui.theme.ErrorRed
+import com.example.ui.theme.ErrorRedBg
+import com.example.ui.theme.SoftMint
+import com.example.ui.theme.WarningAmberBg
 import com.example.ui.viewmodel.CalculatorDraftState
+import java.util.Locale
 
 @Composable
 fun PersonalDetailsScreen(
@@ -67,6 +77,7 @@ fun PersonalDetailsScreen(
     onWeightChanged: (String) -> Unit,
     onFormulaSelected: (BmrFormula) -> Unit,
     onBodyFatChanged: (String) -> Unit,
+    onOpenBmiCalculator: () -> Unit = {},
     onNext: () -> Unit
 ) {
     var showAdvanced by remember { mutableStateOf(draft.formula != BmrFormula.MIFFLIN_ST_JEOR) }
@@ -267,6 +278,106 @@ fun PersonalDetailsScreen(
                     .fillMaxWidth()
                     .testTag("input_weight")
             )
+
+            // Live WHO BMI & Weight Status Assessment Card (based on Age, Height, Weight)
+            val parsedAge = draft.ageText.toIntOrNull()
+            val parsedHeightCm = if (draft.unitSystem == UnitSystem.METRIC) {
+                draft.heightCmText.toDoubleOrNull()
+            } else {
+                val ft = draft.heightFeetText.toIntOrNull()
+                val inch = draft.heightInchesText.toDoubleOrNull() ?: 0.0
+                if (ft != null && inch in 0.0..11.99) CalorieCalculator.feetInchesToCm(ft, inch) else null
+            }
+            val parsedWeightKg = draft.weightText.toDoubleOrNull()?.let { raw ->
+                if (draft.unitSystem == UnitSystem.METRIC) raw else CalorieCalculator.lbToKg(raw)
+            }
+            if (
+                parsedAge != null &&
+                parsedAge in CalorieCalculator.MIN_ADULT_AGE..CalorieCalculator.MAX_ADULT_AGE &&
+                parsedHeightCm != null &&
+                parsedHeightCm in CalorieCalculator.MIN_HEIGHT_CM..CalorieCalculator.MAX_HEIGHT_CM &&
+                parsedWeightKg != null &&
+                parsedWeightKg in CalorieCalculator.MIN_WEIGHT_KG..CalorieCalculator.MAX_WEIGHT_KG
+            ) {
+                val whoPreview = remember(parsedWeightKg, parsedHeightCm, parsedAge, draft.unitSystem) {
+                    WhoGuidelinesAnalyzer.recommendForProfile(
+                        weightKg = parsedWeightKg,
+                        heightCm = parsedHeightCm,
+                        age = parsedAge,
+                        unitSystem = draft.unitSystem
+                    )
+                }
+                val category = whoPreview.bmiAssessment.category
+                val (badgeBg, badgeFg) = when (category) {
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL -> SoftMint to BrandGreen
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.UNDERWEIGHT,
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.OVERWEIGHT -> WarningAmberBg to Color(0xFF78350F)
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_1,
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_2,
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3 -> ErrorRedBg to ErrorRed
+                }
+                val healthyRange = "${
+                    String.format(
+                        Locale.US,
+                        "%.1f",
+                        if (draft.unitSystem == UnitSystem.METRIC) whoPreview.bmiAssessment.minHealthyWeightKg
+                        else CalorieCalculator.kgToLb(whoPreview.bmiAssessment.minHealthyWeightKg)
+                    )
+                }–${
+                    String.format(
+                        Locale.US,
+                        "%.1f",
+                        if (draft.unitSystem == UnitSystem.METRIC) whoPreview.bmiAssessment.maxHealthyWeightKg
+                        else CalorieCalculator.kgToLb(whoPreview.bmiAssessment.maxHealthyWeightKg)
+                    )
+                } ${if (draft.unitSystem == UnitSystem.METRIC) "kg" else "lb"}"
+
+                CalorieFitCard(
+                    onClick = onOpenBmiCalculator,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    borderColor = badgeFg.copy(alpha = 0.35f),
+                    modifier = Modifier.testTag("personal_who_bmi_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.HealthAndSafety,
+                                contentDescription = null,
+                                tint = badgeFg
+                            )
+                            Text(
+                                text = "WHO Weight Status",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = badgeBg
+                        ) {
+                            Text(
+                                text = "${category.label} · ${String.format(Locale.US, "%.1f", whoPreview.bmiAssessment.bmi)}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = badgeFg,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Healthy: $healthyRange · Goal: ${whoPreview.recommendedGoal.title}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             // Expandable Advanced Calculator Settings (Formulas + Body Fat)
             CalorieFitCard(

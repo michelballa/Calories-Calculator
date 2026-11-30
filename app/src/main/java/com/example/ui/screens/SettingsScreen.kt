@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -85,6 +86,7 @@ fun SettingsScreen(
     stepCounterManager: StepCounterManager,
     onBack: () -> Unit,
     onEditPersonalInfo: () -> Unit,
+    onOpenBmiCalculator: () -> Unit = {},
     onUpdateUnitSystem: (UnitSystem) -> Unit,
     onUpdateThemeMode: (ThemeMode) -> Unit,
     onUpdateReminders: (Boolean) -> Unit,
@@ -181,6 +183,14 @@ fun SettingsScreen(
                     subtitle = "${profile.sex.label}, ${profile.age} yrs",
                     onClick = onEditPersonalInfo,
                     modifier = Modifier.testTag("settings_personal_info")
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                SettingsRow(
+                    icon = Icons.Rounded.HealthAndSafety,
+                    title = "WHO BMI Calculator",
+                    subtitle = "Weight status & personalized WHO recommendations",
+                    onClick = onOpenBmiCalculator,
+                    modifier = Modifier.testTag("settings_bmi_calculator")
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 SettingsRow(

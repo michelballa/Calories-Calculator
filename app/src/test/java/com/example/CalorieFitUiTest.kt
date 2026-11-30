@@ -1,9 +1,12 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,11 +51,13 @@ class CalorieFitUiTest {
         composeRule.onNodeWithText("Your Details").assertIsDisplayed()
         composeRule.onNodeWithTag("input_age").performTextClearance()
         composeRule.onNodeWithTag("input_age").performTextInput("28")
+        composeRule.onNodeWithTag("personal_who_bmi_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("personal_details_next_button").performClick()
         composeRule.waitForIdle()
 
         // Goal Selection screen
         composeRule.onNodeWithText("Your Goal").assertIsDisplayed()
+        composeRule.onNodeWithTag("goal_who_recommendation_card").assertIsDisplayed()
         composeRule.onNodeWithTag("goal_card_lose").performClick()
         composeRule.onNodeWithTag("goal_next_button").performClick()
         composeRule.waitForIdle()
@@ -79,17 +84,48 @@ class CalorieFitUiTest {
         composeRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_steps_card"))
         composeRule.onNodeWithTag("home_steps_card").assertIsDisplayed()
 
-        // Navigate to Meals & Progress & Settings
+        // Navigate to Meals & verify automatic calorie calculation without entering calories
         composeRule.onNodeWithTag("nav_meals").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("meals_voice_hero_card").assertIsDisplayed()
         composeRule.onNodeWithTag("diary_add_food_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("diary_add_food_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("food_name_input").performTextInput("2 boiled eggs")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("food_calories_input").assertTextContains("155")
+        composeRule.onNodeWithTag("food_auto_estimate_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("food_save_button").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("food_save_button").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("diary_lazy_column").performScrollToNode(hasText("2 boiled eggs"))
+        composeRule.onNodeWithText("2 boiled eggs").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_progress").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("progress_export_csv_button").assertIsDisplayed()
         composeRule.onNodeWithTag("progress_tab_weight").assertIsDisplayed()
         composeRule.onNodeWithTag("progress_who_bmi_card").assertIsDisplayed()
+
+        // Open dedicated WHO BMI Calculator module from Progress Weight tab
+        composeRule.onNodeWithTag("progress_who_bmi_card").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bmi_input_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("bmi_input_weight").performTextClearance()
+        composeRule.onNodeWithTag("bmi_input_weight").performTextInput("92")
+        composeRule.onNodeWithTag("bmi_calculate_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bmi_lazy_column").performScrollToNode(hasTestTag("bmi_result_card"))
+        composeRule.onNodeWithTag("bmi_result_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("bmi_status_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("bmi_lazy_column").performScrollToNode(hasTestTag("bmi_recommendations_card"))
+        composeRule.onNodeWithTag("bmi_recommendations_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("bmi_lazy_column").performScrollToNode(hasTestTag("bmi_reference_card"))
+        composeRule.onNodeWithTag("bmi_reference_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("bmi_back_button").performClick()
+        composeRule.waitForIdle()
+
         composeRule.onNodeWithTag("progress_tab_calories").assertIsDisplayed()
         composeRule.onNodeWithTag("progress_tab_steps").assertIsDisplayed()
         composeRule.onNodeWithTag("progress_tab_steps").performClick()
@@ -113,6 +149,7 @@ class CalorieFitUiTest {
         composeRule.onNodeWithTag("home_settings_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_bmi_calculator").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_step_goal").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_background_steps_switch").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_export_csv").performScrollTo().assertIsDisplayed()

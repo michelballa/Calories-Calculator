@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -36,6 +37,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +46,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.domain.calculator.CalorieCalculator
+import com.example.domain.calculator.WhoGuidelinesAnalyzer
 import com.example.domain.model.GoalPace
 import com.example.domain.model.UnitSystem
 import com.example.domain.model.WeightGoal
@@ -51,11 +55,13 @@ import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.StepProgressHeader
 import com.example.ui.theme.BrandGreen
+import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.GoalGainCoral
 import com.example.ui.theme.GoalGainSoft
 import com.example.ui.theme.GoalMaintainBlue
 import com.example.ui.theme.GoalMaintainSoft
 import com.example.ui.theme.SoftMint
+import com.example.ui.theme.WarningAmberBg
 import com.example.ui.viewmodel.CalculatorDraftState
 
 @Composable
@@ -96,6 +102,71 @@ fun GoalSelectionScreen(
                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground
             )
+
+            val parsedAge = draft.ageText.toIntOrNull() ?: 28
+            val parsedHeightCm = if (draft.unitSystem == UnitSystem.METRIC) {
+                draft.heightCmText.toDoubleOrNull()
+            } else {
+                val ft = draft.heightFeetText.toIntOrNull()
+                val inch = draft.heightInchesText.toDoubleOrNull() ?: 0.0
+                if (ft != null) CalorieCalculator.feetInchesToCm(ft, inch) else null
+            }
+            val parsedWeightKg = draft.weightText.toDoubleOrNull()?.let { raw ->
+                if (draft.unitSystem == UnitSystem.METRIC) raw else CalorieCalculator.lbToKg(raw)
+            }
+            val parsedTargetKg = draft.targetWeightText.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { raw ->
+                if (draft.unitSystem == UnitSystem.METRIC) raw else CalorieCalculator.lbToKg(raw)
+            }
+
+            if (parsedHeightCm != null && parsedHeightCm >= 90.0 && parsedWeightKg != null && parsedWeightKg >= 30.0) {
+                val whoRec = remember(parsedWeightKg, parsedHeightCm, parsedAge, parsedTargetKg, draft.weightGoal, draft.unitSystem) {
+                    WhoGuidelinesAnalyzer.recommendForProfile(
+                        weightKg = parsedWeightKg,
+                        heightCm = parsedHeightCm,
+                        age = parsedAge,
+                        targetWeightKg = parsedTargetKg,
+                        selectedGoal = draft.weightGoal,
+                        unitSystem = draft.unitSystem
+                    )
+                }
+                val isNormal = whoRec.bmiAssessment.category == WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL
+                CalorieFitCard(
+                    onClick = { onGoalSelected(whoRec.recommendedGoal) },
+                    containerColor = if (isNormal) SoftMint.copy(alpha = 0.7f) else WarningAmberBg.copy(alpha = 0.85f),
+                    borderColor = if (isNormal) BrandGreen.copy(alpha = 0.4f) else Color(0xFFD97706).copy(alpha = 0.45f),
+                    modifier = Modifier.testTag("goal_who_recommendation_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.HealthAndSafety,
+                            contentDescription = null,
+                            tint = if (isNormal) BrandGreen else Color(0xFF78350F)
+                        )
+                        Text(
+                            text = "WHO Suggested Goal: ${whoRec.recommendedGoal.title}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (isNormal) BrandGreen else Color(0xFF78350F)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = whoRec.headline,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (whoRec.goalAlignmentNote != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = whoRec.goalAlignmentNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ErrorRed
+                        )
+                    }
+                }
+            }
 
             WeightGoal.entries.forEach { goal ->
                 val selected = draft.weightGoal == goal
@@ -208,18 +279,8 @@ fun GoalSelectionScreen(
                     .testTag("input_target_weight")
             )
 
-            val parsedTargetKg = draft.targetWeightText.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { raw ->
-                if (draft.unitSystem == UnitSystem.METRIC) raw else com.example.domain.calculator.CalorieCalculator.lbToKg(raw)
-            }
-            val parsedHeightCm = if (draft.unitSystem == UnitSystem.METRIC) {
-                draft.heightCmText.toDoubleOrNull()
-            } else {
-                val ft = draft.heightFeetText.toIntOrNull()
-                val inch = draft.heightInchesText.toDoubleOrNull() ?: 0.0
-                if (ft != null) com.example.domain.calculator.CalorieCalculator.feetInchesToCm(ft, inch) else null
-            }
             if (parsedTargetKg != null && parsedHeightCm != null && parsedHeightCm >= 90.0) {
-                val bmiAssessment = com.example.domain.calculator.WhoGuidelinesAnalyzer.assessBmi(
+                val bmiAssessment = WhoGuidelinesAnalyzer.assessBmi(
                     weightKg = parsedTargetKg,
                     heightCm = parsedHeightCm,
                     targetWeightKg = parsedTargetKg
@@ -227,7 +288,7 @@ fun GoalSelectionScreen(
                 if (bmiAssessment.isTargetBelowHealthyFloor) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = com.example.ui.theme.WarningAmberBg,
+                        color = WarningAmberBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(

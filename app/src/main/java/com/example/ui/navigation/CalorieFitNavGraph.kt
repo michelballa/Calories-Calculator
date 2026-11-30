@@ -39,6 +39,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.sensors.StepCounterManager
 import com.example.ui.screens.ActivityLevelScreen
+import com.example.ui.screens.BmiCalculatorScreen
 import com.example.ui.screens.CalculationResultsScreen
 import com.example.ui.screens.DailySummaryScreen
 import com.example.ui.screens.FoodDiaryScreen
@@ -59,6 +60,7 @@ object Routes {
     const val GOAL_SELECTION = "goal_selection"
     const val ACTIVITY_LEVEL = "activity_level"
     const val RESULTS = "results"
+    const val BMI_CALCULATOR = "bmi_calculator"
     const val HOME = "home"
     const val DIARY = "diary"
     const val PROGRESS = "progress"
@@ -243,6 +245,11 @@ fun CalorieFitNavGraph(
                             onWeightChanged = viewModel::updateWeight,
                             onFormulaSelected = viewModel::updateFormula,
                             onBodyFatChanged = viewModel::updateBodyFat,
+                            onOpenBmiCalculator = {
+                                navController.navigate(Routes.BMI_CALCULATOR) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onNext = {
                                 if (viewModel.validatePersonalDetails()) {
                                     navController.navigate(Routes.GOAL_SELECTION)
@@ -293,6 +300,25 @@ fun CalorieFitNavGraph(
                             },
                             onRecalculate = {
                                 navController.popBackStack(Routes.PERSONAL_DETAILS, inclusive = false)
+                            }
+                        )
+                    }
+
+                    composable(Routes.BMI_CALCULATOR) {
+                        BmiCalculatorScreen(
+                            profile = userProfile,
+                            onBack = { navController.popBackStack() },
+                            onApplyToCalculator = { unitSystem, age, heightCm, weightKg, recommendedGoal ->
+                                viewModel.applyBmiInputsToDraft(
+                                    unitSystem = unitSystem,
+                                    age = age,
+                                    heightCm = heightCm,
+                                    weightKg = weightKg,
+                                    recommendedGoal = recommendedGoal
+                                )
+                                navController.navigate(Routes.PERSONAL_DETAILS) {
+                                    launchSingleTop = true
+                                }
                             }
                         )
                     }
@@ -385,6 +411,11 @@ fun CalorieFitNavGraph(
                                 viewModel.setSummaryDate(DateUtils.todayIso())
                                 navController.navigate(Routes.DAILY_SUMMARY)
                             },
+                            onOpenBmiCalculator = {
+                                navController.navigate(Routes.BMI_CALCULATOR) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onBuildExportCsv = viewModel::buildProgressCsvPayload,
                             onSelectRangeDays = viewModel::setProgressRangeDays,
                             onAddWeight = viewModel::addWeightEntry,
@@ -426,6 +457,11 @@ fun CalorieFitNavGraph(
                             onEditPersonalInfo = {
                                 viewModel.syncDraftFromProfile()
                                 navController.navigate(Routes.PERSONAL_DETAILS)
+                            },
+                            onOpenBmiCalculator = {
+                                navController.navigate(Routes.BMI_CALCULATOR) {
+                                    launchSingleTop = true
+                                }
                             },
                             onUpdateUnitSystem = viewModel::setUnitSystem,
                             onUpdateThemeMode = viewModel::setThemeMode,

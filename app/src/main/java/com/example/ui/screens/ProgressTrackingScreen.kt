@@ -98,6 +98,7 @@ fun ProgressTrackingScreen(
     selectedRangeDays: Int,
     onBack: () -> Unit,
     onOpenDailySummary: () -> Unit,
+    onOpenBmiCalculator: () -> Unit = {},
     onBuildExportCsv: suspend () -> CsvExportPayload,
     onSelectRangeDays: (Int) -> Unit,
     onAddWeight: (dateIso: String, displayWeight: Double, note: String) -> Unit,
@@ -405,6 +406,7 @@ fun ProgressTrackingScreen(
                         }
                         val isNormalBmi = bmiInfo.category == WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL
                         CalorieFitCard(
+                            onClick = onOpenBmiCalculator,
                             modifier = Modifier.testTag("progress_who_bmi_card")
                         ) {
                             Row(
@@ -414,7 +416,8 @@ fun ProgressTrackingScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.HealthAndSafety,
@@ -435,15 +438,25 @@ fun ProgressTrackingScreen(
                                         )
                                     }
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isNormalBmi) SoftMint else WarningAmberBg
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(
-                                        text = bmiInfo.category.label,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (isNormalBmi) BrandGreen else Color(0xFF78350F),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isNormalBmi) SoftMint else WarningAmberBg
+                                    ) {
+                                        Text(
+                                            text = bmiInfo.category.label,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (isNormalBmi) BrandGreen else Color(0xFF78350F),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = "Open WHO BMI Calculator",
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }

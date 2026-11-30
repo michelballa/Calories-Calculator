@@ -295,9 +295,9 @@ fun VoiceMealInputCard(
                     Text(
                         text = when {
                             isListening && partialTranscript.isNotBlank() -> "\"$partialTranscript\""
-                            isListening -> "Say food, calories, and macros..."
+                            isListening -> "Say food & serving — calories auto-calculate..."
                             lastHeard != null -> "Auto-filled from: \"$lastHeard\""
-                            else -> "e.g. \"Lunch grilled chicken salad 450 calories 35g protein\""
+                            else -> "e.g. \"Breakfast 2 boiled eggs and toast\" (auto-calculates kcal)"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Mic
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.FoodEntryEntity
+import com.example.domain.calculator.FoodNutritionEstimator
 import com.example.domain.model.DailyMacroTotals
 import com.example.domain.model.MealType
 import com.example.ui.components.CalorieFitCard
@@ -148,7 +150,9 @@ fun FoodDiaryScreen(
             }
 
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("diary_lazy_column"),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -512,7 +516,44 @@ fun AddEditFoodBottomSheet(
     var fatText by remember(editingEntry) {
         mutableStateOf(editingEntry?.fatGrams?.let { formatMacroInput(it) } ?: "")
     }
+    var caloriesManuallyEdited by remember(editingEntry) { mutableStateOf(editingEntry != null) }
+    var macrosManuallyEdited by remember(editingEntry) { mutableStateOf(editingEntry != null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val liveEstimate = remember(name, serving, recentFoods) {
+        FoodNutritionEstimator.estimate(
+            foodName = name,
+            servingText = serving,
+            recentFoods = recentFoods
+        )
+    }
+    val foodSuggestions = remember(name) {
+        FoodNutritionEstimator.searchSuggestions(name, limit = 5)
+    }
+
+    fun applyEstimate(
+        estimate: FoodNutritionEstimator.FoodNutritionEstimate,
+        forceOverride: Boolean = false
+    ) {
+        if (forceOverride || !caloriesManuallyEdited) {
+            caloriesText = estimate.calories.toString()
+        }
+        if (forceOverride || !macrosManuallyEdited) {
+            proteinText = formatMacroInput(estimate.proteinGrams)
+            carbsText = formatMacroInput(estimate.carbsGrams)
+            fatText = formatMacroInput(estimate.fatGrams)
+        }
+    }
+
+    fun recalcCaloriesFromManualMacros() {
+        if (caloriesManuallyEdited) return
+        val p = proteinText.toDoubleOrNull() ?: 0.0
+        val c = carbsText.toDoubleOrNull() ?: 0.0
+        val f = fatText.toDoubleOrNull() ?: 0.0
+        if (p > 0.0 || c > 0.0 || f > 0.0) {
+            caloriesText = FoodNutritionEstimator.calculateCaloriesFromMacros(p, c, f).toString()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -555,10 +596,32 @@ fun AddEditFoodBottomSheet(
                     if (parsed.mealType != null) mealType = parsed.mealType
                     if (parsed.foodName.isNotBlank()) name = parsed.foodName
                     if (!parsed.serving.isNullOrBlank()) serving = parsed.serving
-                    if (parsed.calories != null) caloriesText = parsed.calories.toString()
-                    if (parsed.proteinGrams != null) proteinText = formatMacroInput(parsed.proteinGrams)
-                    if (parsed.carbsGrams != null) carbsText = formatMacroInput(parsed.carbsGrams)
-                    if (parsed.fatGrams != null) fatText = formatMacroInput(parsed.fatGrams)
+                    val est = FoodNutritionEstimator.estimate(
+                        foodName = parsed.foodName,
+                        servingText = parsed.serving.orEmpty(),
+                        recentFoods = recentFoods
+                    )
+                    if (parsed.calories != null) {
+                        caloriesManuallyEdited = true
+                        caloriesText = parsed.calories.toString()
+                    } else if (est != null) {
+                        caloriesManuallyEdited = false
+                        caloriesText = est.calories.toString()
+                        if (parsed.serving.isNullOrBlank()) {
+                            serving = est.suggestedServing
+                        }
+                    }
+                    if (parsed.proteinGrams != null || parsed.carbsGrams != null || parsed.fatGrams != null) {
+                        macrosManuallyEdited = true
+                        if (parsed.proteinGrams != null) proteinText = formatMacroInput(parsed.proteinGrams)
+                        if (parsed.carbsGrams != null) carbsText = formatMacroInput(parsed.carbsGrams)
+                        if (parsed.fatGrams != null) fatText = formatMacroInput(parsed.fatGrams)
+                    } else if (est != null) {
+                        macrosManuallyEdited = false
+                        proteinText = formatMacroInput(est.proteinGrams)
+                        carbsText = formatMacroInput(est.carbsGrams)
+                        fatText = formatMacroInput(est.fatGrams)
+                    }
                     errorMessage = null
                 }
             )
@@ -592,6 +655,8 @@ fun AddEditFoodBottomSheet(
                                     proteinText = formatMacroInput(recent.proteinGrams)
                                     carbsText = formatMacroInput(recent.carbsGrams)
                                     fatText = formatMacroInput(recent.fatGrams)
+                                    caloriesManuallyEdited = true
+                                    macrosManuallyEdited = true
                                     errorMessage = null
                                 },
                                 label = { Text("${recent.name} (${recent.calories} kcal)") }
@@ -603,12 +668,28 @@ fun AddEditFoodBottomSheet(
 
             OutlinedTextField(
                 value = name,
-                onValueChange = {
-                    name = it
+                onValueChange = { updatedName ->
+                    name = updatedName
                     errorMessage = null
+                    if (updatedName.isBlank()) {
+                        if (!caloriesManuallyEdited) caloriesText = ""
+                        if (!macrosManuallyEdited) {
+                            proteinText = ""
+                            carbsText = ""
+                            fatText = ""
+                        }
+                    } else {
+                        FoodNutritionEstimator.estimate(
+                            foodName = updatedName,
+                            servingText = serving,
+                            recentFoods = recentFoods
+                        )?.let { est ->
+                            applyEstimate(est)
+                        }
+                    }
                 },
                 label = { Text("Food Name *") },
-                placeholder = { Text("e.g. Oatmeal with Berries") },
+                placeholder = { Text("e.g. 2 boiled eggs, 150g chicken breast") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -616,15 +697,55 @@ fun AddEditFoodBottomSheet(
                     .testTag("food_name_input")
             )
 
+            // Quick food database suggestion chips when typing
+            if (foodSuggestions.isNotEmpty()) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.testTag("food_suggestions_row")
+                ) {
+                    items(foodSuggestions, key = { it.id }) { suggestion ->
+                        val previewKcal = ((suggestion.caloriesPer100g * suggestion.defaultServingGrams) / 100.0).roundToInt()
+                        AssistChip(
+                            onClick = {
+                                name = suggestion.displayName
+                                serving = suggestion.defaultServingLabel
+                                caloriesManuallyEdited = false
+                                macrosManuallyEdited = false
+                                FoodNutritionEstimator.estimate(
+                                    foodName = suggestion.displayName,
+                                    servingText = suggestion.defaultServingLabel,
+                                    recentFoods = recentFoods
+                                )?.let { est ->
+                                    applyEstimate(est, forceOverride = true)
+                                }
+                                errorMessage = null
+                            },
+                            label = { Text("${suggestion.displayName} ($previewKcal kcal)") }
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
                     value = serving,
-                    onValueChange = { serving = it },
-                    label = { Text("Serving Size") },
-                    placeholder = { Text("e.g. 1 bowl") },
+                    onValueChange = { updatedServing ->
+                        serving = updatedServing
+                        if (name.isNotBlank()) {
+                            FoodNutritionEstimator.estimate(
+                                foodName = name,
+                                servingText = updatedServing,
+                                recentFoods = recentFoods
+                            )?.let { est ->
+                                applyEstimate(est)
+                            }
+                        }
+                    },
+                    label = { Text("Serving / Amount") },
+                    placeholder = { Text("e.g. 1 bowl, 150g") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -633,11 +754,16 @@ fun AddEditFoodBottomSheet(
                 )
                 OutlinedTextField(
                     value = caloriesText,
-                    onValueChange = {
-                        caloriesText = it.filter { ch -> ch.isDigit() }
+                    onValueChange = { input ->
+                        val filtered = input.filter { ch -> ch.isDigit() }
+                        caloriesText = filtered
+                        caloriesManuallyEdited = filtered.isNotEmpty()
+                        if (filtered.isEmpty() && liveEstimate != null) {
+                            // User cleared calories — allow auto-calc button or Save to estimate
+                        }
                         errorMessage = null
                     },
-                    label = { Text("Calories *") },
+                    label = { Text(if (caloriesManuallyEdited) "Calories *" else "Calories (auto)") },
                     suffix = { Text("kcal") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -648,8 +774,69 @@ fun AddEditFoodBottomSheet(
                 )
             }
 
+            if (liveEstimate != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("food_auto_estimate_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "${liveEstimate.source.label}: ${liveEstimate.calories} kcal",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${liveEstimate.matchedLabel} · ${liveEstimate.suggestedServing} " +
+                                        "(${formatMacroInput(liveEstimate.proteinGrams)}g P · " +
+                                        "${formatMacroInput(liveEstimate.carbsGrams)}g C · " +
+                                        "${formatMacroInput(liveEstimate.fatGrams)}g F)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                caloriesManuallyEdited = false
+                                macrosManuallyEdited = false
+                                applyEstimate(liveEstimate, forceOverride = true)
+                                if (serving.isBlank()) {
+                                    serving = liveEstimate.suggestedServing
+                                }
+                                errorMessage = null
+                            },
+                            modifier = Modifier.testTag("food_auto_calculate_button")
+                        ) {
+                            Text("Auto-Fill")
+                        }
+                    }
+                }
+            }
+
             Text(
-                text = "Macronutrients (grams)",
+                text = "Macronutrients (auto-estimated in grams)",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -660,7 +847,11 @@ fun AddEditFoodBottomSheet(
             ) {
                 OutlinedTextField(
                     value = proteinText,
-                    onValueChange = { proteinText = filterDecimal(it) },
+                    onValueChange = {
+                        proteinText = filterDecimal(it)
+                        macrosManuallyEdited = true
+                        recalcCaloriesFromManualMacros()
+                    },
                     label = { Text("Protein (g)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -671,7 +862,11 @@ fun AddEditFoodBottomSheet(
                 )
                 OutlinedTextField(
                     value = carbsText,
-                    onValueChange = { carbsText = filterDecimal(it) },
+                    onValueChange = {
+                        carbsText = filterDecimal(it)
+                        macrosManuallyEdited = true
+                        recalcCaloriesFromManualMacros()
+                    },
                     label = { Text("Carbs (g)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -682,7 +877,11 @@ fun AddEditFoodBottomSheet(
                 )
                 OutlinedTextField(
                     value = fatText,
-                    onValueChange = { fatText = filterDecimal(it) },
+                    onValueChange = {
+                        fatText = filterDecimal(it)
+                        macrosManuallyEdited = true
+                        recalcCaloriesFromManualMacros()
+                    },
                     label = { Text("Fat (g)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -707,19 +906,45 @@ fun AddEditFoodBottomSheet(
                 text = if (editingEntry != null) "Update Food" else "Save Food",
                 onClick = {
                     val trimmedName = name.trim()
-                    val cals = caloriesText.toIntOrNull()
                     if (trimmedName.isEmpty()) {
                         errorMessage = "Please enter a food name."
                         return@CalorieFitPrimaryButton
                     }
-                    if (cals == null || cals < 0) {
-                        errorMessage = "Please enter valid calories (0 or more)."
+                    val pManual = proteinText.toDoubleOrNull()
+                    val cManual = carbsText.toDoubleOrNull()
+                    val fManual = fatText.toDoubleOrNull()
+                    val manualCals = caloriesText.toIntOrNull()
+
+                    val resolvedCals: Int
+                    val resolvedP: Double
+                    val resolvedC: Double
+                    val resolvedF: Double
+                    val resolvedServing: String
+
+                    if (manualCals != null && manualCals >= 0) {
+                        resolvedCals = manualCals
+                        resolvedP = pManual ?: liveEstimate?.proteinGrams ?: 0.0
+                        resolvedC = cManual ?: liveEstimate?.carbsGrams ?: 0.0
+                        resolvedF = fManual ?: liveEstimate?.fatGrams ?: 0.0
+                        resolvedServing = serving.ifBlank { liveEstimate?.suggestedServing ?: "1 serving" }
+                    } else if ((pManual ?: 0.0) > 0.0 || (cManual ?: 0.0) > 0.0 || (fManual ?: 0.0) > 0.0) {
+                        resolvedP = pManual ?: 0.0
+                        resolvedC = cManual ?: 0.0
+                        resolvedF = fManual ?: 0.0
+                        resolvedCals = FoodNutritionEstimator.calculateCaloriesFromMacros(resolvedP, resolvedC, resolvedF)
+                        resolvedServing = serving.ifBlank { "1 serving" }
+                    } else if (liveEstimate != null) {
+                        resolvedCals = liveEstimate.calories
+                        resolvedP = liveEstimate.proteinGrams
+                        resolvedC = liveEstimate.carbsGrams
+                        resolvedF = liveEstimate.fatGrams
+                        resolvedServing = serving.ifBlank { liveEstimate.suggestedServing }
+                    } else {
+                        errorMessage = "Please enter valid calories or food details."
                         return@CalorieFitPrimaryButton
                     }
-                    val p = proteinText.toDoubleOrNull() ?: 0.0
-                    val c = carbsText.toDoubleOrNull() ?: 0.0
-                    val f = fatText.toDoubleOrNull() ?: 0.0
-                    onSave(mealType, trimmedName, serving.ifBlank { "1 serving" }, cals, p, c, f)
+
+                    onSave(mealType, trimmedName, resolvedServing, resolvedCals, resolvedP, resolvedC, resolvedF)
                 },
                 modifier = Modifier.testTag("food_save_button")
             )

@@ -233,4 +233,55 @@ class WhoGuidelinesAnalyzerTest {
         assertEquals(WhoGuidelinesAnalyzer.WhoEnergyBalanceStatus.SURPLUS, surplus.status)
         assertEquals(400, surplus.deltaFromTargetKcal)
     }
+
+    @Test
+    fun `who profile recommendations classify overweight, underweight, normal, obesity and older adult 65 plus`() {
+        // Overweight adult (age 32, 85 kg, 175 cm -> BMI 27.76) -> recommends LOSE
+        val overweight = WhoGuidelinesAnalyzer.recommendForProfile(
+            weightKg = 85.0,
+            heightCm = 175.0,
+            age = 32,
+            selectedGoal = com.example.domain.model.WeightGoal.GAIN
+        )
+        assertEquals(WhoGuidelinesAnalyzer.WhoBmiCategory.OVERWEIGHT, overweight.bmiAssessment.category)
+        assertEquals(WhoGuidelinesAnalyzer.WhoAgeGroup.ADULT, overweight.ageGroup)
+        assertEquals(com.example.domain.model.WeightGoal.LOSE, overweight.recommendedGoal)
+        assertTrue(overweight.summary.contains("Overweight"))
+        assertTrue(overweight.goalAlignmentNote != null)
+        assertTrue(overweight.recommendations.any { it.contains("150–300") })
+
+        // Underweight adult (age 24, 48 kg, 170 cm -> BMI 16.61) -> recommends GAIN
+        val underweight = WhoGuidelinesAnalyzer.recommendForProfile(
+            weightKg = 48.0,
+            heightCm = 170.0,
+            age = 24,
+            selectedGoal = com.example.domain.model.WeightGoal.LOSE
+        )
+        assertEquals(WhoGuidelinesAnalyzer.WhoBmiCategory.UNDERWEIGHT, underweight.bmiAssessment.category)
+        assertEquals(com.example.domain.model.WeightGoal.GAIN, underweight.recommendedGoal)
+        assertTrue(underweight.goalAlignmentNote != null)
+
+        // Older adult 65+ with Normal weight (age 68, 66 kg, 170 cm -> BMI 22.84) -> recommends MAINTAIN + 65+ balance/strength
+        val olderAdult = WhoGuidelinesAnalyzer.recommendForProfile(
+            weightKg = 66.0,
+            heightCm = 170.0,
+            age = 68,
+            selectedGoal = com.example.domain.model.WeightGoal.MAINTAIN
+        )
+        assertEquals(WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL, olderAdult.bmiAssessment.category)
+        assertEquals(WhoGuidelinesAnalyzer.WhoAgeGroup.OLDER_ADULT, olderAdult.ageGroup)
+        assertEquals(com.example.domain.model.WeightGoal.MAINTAIN, olderAdult.recommendedGoal)
+        assertEquals(null, olderAdult.goalAlignmentNote)
+        assertTrue(olderAdult.recommendations.any { it.contains("65+") && it.contains("balance") })
+
+        // Obesity Class II (age 45, 110 kg, 175 cm -> BMI 35.92) -> clinical guidance + LOSE
+        val obesity2 = WhoGuidelinesAnalyzer.recommendForProfile(
+            weightKg = 110.0,
+            heightCm = 175.0,
+            age = 45
+        )
+        assertEquals(WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_2, obesity2.bmiAssessment.category)
+        assertEquals(com.example.domain.model.WeightGoal.LOSE, obesity2.recommendedGoal)
+        assertTrue(obesity2.recommendations.any { it.contains("healthcare professional") })
+    }
 }

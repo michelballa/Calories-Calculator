@@ -4,8 +4,11 @@ import com.example.data.local.DailyStepsEntity
 import com.example.domain.model.DailyMacroTotals
 import com.example.domain.model.MacroTargets
 import com.example.domain.model.Sex
+import com.example.domain.model.UnitSystem
 import com.example.domain.model.WalkingPace
+import com.example.domain.model.WeightGoal
 import com.example.util.DateUtils
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -92,6 +95,22 @@ object WhoGuidelinesAnalyzer {
         val whoSafeFloorKcal: Int,
         val status: WhoEnergyBalanceStatus,
         val guidanceText: String
+    )
+
+    enum class WhoAgeGroup(val label: String) {
+        ADULT("Adult (18–64 yrs)"),
+        OLDER_ADULT("Older Adult (65+ yrs)")
+    }
+
+    data class WhoWeightRecommendation(
+        val bmiAssessment: WhoBmiAssessment,
+        val age: Int,
+        val ageGroup: WhoAgeGroup,
+        val recommendedGoal: WeightGoal,
+        val headline: String,
+        val summary: String,
+        val recommendations: List<String>,
+        val goalAlignmentNote: String? = null
     )
 
     data class WhoBmiAssessment(
@@ -360,6 +379,130 @@ object WhoGuidelinesAnalyzer {
             whoSafeFloorKcal = whoSafeFloor,
             status = status,
             guidanceText = guidanceText
+        )
+    }
+
+    fun classifyAgeGroup(age: Int): WhoAgeGroup =
+        if (age >= 65) WhoAgeGroup.OLDER_ADULT else WhoAgeGroup.ADULT
+
+    fun recommendForProfile(
+        weightKg: Double,
+        heightCm: Double,
+        age: Int,
+        targetWeightKg: Double? = null,
+        selectedGoal: WeightGoal? = null,
+        unitSystem: UnitSystem = UnitSystem.METRIC
+    ): WhoWeightRecommendation {
+        val bmiInfo = assessBmi(weightKg = weightKg, heightCm = heightCm, targetWeightKg = targetWeightKg)
+        val ageGroup = classifyAgeGroup(age)
+        val unitLabel = if (unitSystem == UnitSystem.METRIC) "kg" else "lb"
+        fun formatW(kg: Double): String {
+            val v = if (unitSystem == UnitSystem.METRIC) kg else CalorieCalculator.kgToLb(kg)
+            return String.format(Locale.US, "%.1f %s", v, unitLabel)
+        }
+
+        val recommendedGoal = when (bmiInfo.category) {
+            WhoBmiCategory.UNDERWEIGHT -> WeightGoal.GAIN
+            WhoBmiCategory.NORMAL -> WeightGoal.MAINTAIN
+            WhoBmiCategory.OVERWEIGHT,
+            WhoBmiCategory.OBESITY_CLASS_1,
+            WhoBmiCategory.OBESITY_CLASS_2,
+            WhoBmiCategory.OBESITY_CLASS_3 -> WeightGoal.LOSE
+        }
+
+        val bmiFormatted = String.format(Locale.US, "%.1f", bmiInfo.bmi)
+        val healthyRangeStr = "${formatW(bmiInfo.minHealthyWeightKg)} – ${formatW(bmiInfo.maxHealthyWeightKg)}"
+
+        val headline = when (bmiInfo.category) {
+            WhoBmiCategory.UNDERWEIGHT -> "Underweight (BMI $bmiFormatted) · Healthy Weight Gain Advised"
+            WhoBmiCategory.NORMAL -> "Normal Weight (BMI $bmiFormatted) · Maintenance Recommended"
+            WhoBmiCategory.OVERWEIGHT -> "Overweight (BMI $bmiFormatted) · Gradual Weight Loss Recommended"
+            WhoBmiCategory.OBESITY_CLASS_1 -> "Obesity Class I (BMI $bmiFormatted) · Structured Weight Reduction"
+            WhoBmiCategory.OBESITY_CLASS_2 -> "Obesity Class II (BMI $bmiFormatted) · Gradual Reduction + Clinical Support"
+            WhoBmiCategory.OBESITY_CLASS_3 -> "Obesity Class III (BMI $bmiFormatted) · Guided Medical Weight Care"
+        }
+
+        val summary = when (bmiInfo.category) {
+            WhoBmiCategory.UNDERWEIGHT -> {
+                val needed = (bmiInfo.minHealthyWeightKg - weightKg).coerceAtLeast(0.0)
+                "At age $age (${ageGroup.label}), your BMI is $bmiFormatted kg/m² (WHO Underweight < 18.5). " +
+                    "WHO healthy weight range for your height is $healthyRangeStr (+${formatW(needed)} to reach 18.5 BMI)."
+            }
+            WhoBmiCategory.NORMAL ->
+                "At age $age (${ageGroup.label}), your BMI is $bmiFormatted kg/m², inside the WHO healthy adult range " +
+                    "(18.5 – 24.9 kg/m² · $healthyRangeStr)."
+            WhoBmiCategory.OVERWEIGHT -> {
+                val excess = (weightKg - bmiInfo.maxHealthyWeightKg).coerceAtLeast(0.0)
+                "At age $age (${ageGroup.label}), your BMI is $bmiFormatted kg/m² (WHO Overweight / Pre-obesity: 25.0 – 29.9). " +
+                    "WHO healthy weight range for your height is $healthyRangeStr (−${formatW(excess)} to reach 24.9 BMI)."
+            }
+            WhoBmiCategory.OBESITY_CLASS_1,
+            WhoBmiCategory.OBESITY_CLASS_2,
+            WhoBmiCategory.OBESITY_CLASS_3 -> {
+                val excess = (weightKg - bmiInfo.maxHealthyWeightKg).coerceAtLeast(0.0)
+                "At age $age (${ageGroup.label}), your BMI is $bmiFormatted kg/m² (${bmiInfo.category.label}: ${bmiInfo.category.rangeLabel}). " +
+                    "WHO healthy weight range for your height is $healthyRangeStr (−${formatW(excess)} to reach 24.9 BMI)."
+            }
+        }
+
+        val proteinMinGrams = (weightKg.coerceAtLeast(30.0) * WHO_MIN_PROTEIN_GRAMS_PER_KG).roundToInt()
+        val recommendations = buildList {
+            when (bmiInfo.category) {
+                WhoBmiCategory.UNDERWEIGHT -> {
+                    add("Aim for a gentle calorie surplus (+250 kcal/day) using nutrient-dense foods to move toward $healthyRangeStr.")
+                    add("Meet WHO/FAO/UNU safe protein intake of at least $proteinMinGrams g/day (0.83 g/kg) with fat <= 30% of energy.")
+                }
+                WhoBmiCategory.NORMAL -> {
+                    add("Target maintenance calories (TDEE) to stay within the WHO healthy weight range ($healthyRangeStr).")
+                    add("Follow WHO Healthy Diet: total fat <= 30% of energy, free sugars < 10%, and >= $proteinMinGrams g/day protein.")
+                }
+                WhoBmiCategory.OVERWEIGHT -> {
+                    add("Use a sustainable 250–500 kcal/day deficit (~0.25–0.5 kg/week) toward the WHO healthy range ($healthyRangeStr).")
+                    add("Keep total fat <= 30% of energy, limit free sugars (< 10%), and protect lean mass with >= $proteinMinGrams g/day protein.")
+                }
+                WhoBmiCategory.OBESITY_CLASS_1 -> {
+                    add("Target a steady 500 kcal/day deficit (~0.5 kg/week); an initial 5–10% weight reduction meaningfully lowers health risk per WHO.")
+                    add("Keep total fat <= 30% of energy, prioritize whole foods/fiber, and consume >= $proteinMinGrams g/day protein.")
+                }
+                WhoBmiCategory.OBESITY_CLASS_2,
+                WhoBmiCategory.OBESITY_CLASS_3 -> {
+                    add("Use a moderate, sustainable 500 kcal/day deficit (~0.5 kg/week) aiming for an initial 5–10% reduction.")
+                    add("Consult a healthcare professional for a tailored clinical nutrition and activity plan alongside WHO dietary limits (fat <= 30%, protein >= $proteinMinGrams g/day).")
+                }
+            }
+
+            if (ageGroup == WhoAgeGroup.OLDER_ADULT) {
+                add("WHO 65+ Physical Activity: 150–300 min/week moderate aerobic activity plus balance and strength training on >= 3 days/week; avoid extreme deficits to preserve muscle mass.")
+            } else {
+                add("WHO 18–64 Physical Activity: At least 150–300 min/week moderate aerobic activity (>= 3.0 MET) plus muscle-strengthening on >= 2 days/week.")
+            }
+        }
+
+        val goalAlignmentNote = when {
+            selectedGoal == null -> null
+            bmiInfo.category == WhoBmiCategory.UNDERWEIGHT && selectedGoal == WeightGoal.LOSE ->
+                "WHO Note: Your BMI is Underweight (< 18.5). Weight loss is not advised; consider switching to Gain or Maintain Weight."
+            bmiInfo.category == WhoBmiCategory.NORMAL && selectedGoal == WeightGoal.LOSE ->
+                "WHO Note: Your BMI is already in the Normal range (18.5–24.9). Ensure any target weight stays >= ${formatW(bmiInfo.minHealthyWeightKg)} (18.5 BMI)."
+            (bmiInfo.category == WhoBmiCategory.OVERWEIGHT ||
+                bmiInfo.category == WhoBmiCategory.OBESITY_CLASS_1 ||
+                bmiInfo.category == WhoBmiCategory.OBESITY_CLASS_2 ||
+                bmiInfo.category == WhoBmiCategory.OBESITY_CLASS_3) && selectedGoal == WeightGoal.GAIN ->
+                "WHO Note: Your BMI is above 24.9. WHO recommends weight management or gradual weight loss rather than weight gain."
+            bmiInfo.isTargetBelowHealthyFloor ->
+                "WHO Note: Your entered target weight falls below the WHO healthy BMI floor (18.5)."
+            else -> null
+        }
+
+        return WhoWeightRecommendation(
+            bmiAssessment = bmiInfo,
+            age = age,
+            ageGroup = ageGroup,
+            recommendedGoal = recommendedGoal,
+            headline = headline,
+            summary = summary,
+            recommendations = recommendations,
+            goalAlignmentNote = goalAlignmentNote
         )
     }
 }

@@ -249,6 +249,33 @@ class CalorieFitViewModel(
         }
     }
 
+    fun applyBmiInputsToDraft(
+        unitSystem: UnitSystem,
+        age: Int,
+        heightCm: Double,
+        weightKg: Double,
+        recommendedGoal: WeightGoal
+    ) {
+        val (feet, inches) = CalorieCalculator.cmToFeetAndInches(heightCm)
+        val roundedInches = inches.roundToInt()
+        val displayFeet = if (roundedInches == 12) feet + 1 else feet
+        val displayInches = if (roundedInches == 12) 0 else roundedInches
+        val weightVal = if (unitSystem == UnitSystem.METRIC) weightKg else CalorieCalculator.kgToLb(weightKg)
+
+        _calculatorDraft.update { current ->
+            current.copy(
+                unitSystem = unitSystem,
+                ageText = age.toString(),
+                heightCmText = formatDecimal(heightCm),
+                heightFeetText = displayFeet.toString(),
+                heightInchesText = displayInches.toString(),
+                weightText = formatDecimal(weightVal),
+                weightGoal = recommendedGoal,
+                personalDetailsError = null
+            )
+        }
+    }
+
     fun updateSex(sex: Sex) {
         _calculatorDraft.update { it.copy(sex = sex, personalDetailsError = null) }
     }

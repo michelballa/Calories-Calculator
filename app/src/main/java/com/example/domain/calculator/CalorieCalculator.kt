@@ -196,6 +196,7 @@ object CalorieCalculator {
                 macroTargets = macroTargets,
                 safeguardApplied = safeguardApplied,
                 safeguardReason = safeguardReason,
+                age = input.age,
                 weightKg = input.weightKg,
                 heightCm = input.heightCm,
                 targetWeightKg = input.targetWeightKg

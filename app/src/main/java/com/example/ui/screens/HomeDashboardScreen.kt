@@ -337,7 +337,7 @@ fun HomeDashboardScreen(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "Say \"Breakfast oatmeal 350 calories 12g protein\"",
+                                text = "Say \"Breakfast 2 boiled eggs\" — calories auto-calculate",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
