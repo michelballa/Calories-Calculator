@@ -105,6 +105,7 @@ fun CalorieFitNavGraph(
     val recentFoods by viewModel.recentFoods.collectAsStateWithLifecycle()
     val foodSearchQuery by viewModel.foodSearchQuery.collectAsStateWithLifecycle()
     val foodCatalogResults by viewModel.foodCatalogResults.collectAsStateWithLifecycle()
+    val allCatalogFoods by viewModel.allCatalogFoods.collectAsStateWithLifecycle()
     val progressRangeDays by viewModel.progressRangeDays.collectAsStateWithLifecycle()
     val allWeights by viewModel.allWeightEntries.collectAsStateWithLifecycle()
     val filteredWeights by viewModel.filteredWeightEntries.collectAsStateWithLifecycle()
@@ -389,6 +390,8 @@ fun CalorieFitNavGraph(
                             entries = diaryEntries,
                             totals = diaryTotals,
                             calorieTarget = userProfile.savedCalorieTarget,
+                            profile = userProfile,
+                            allCatalogFoods = allCatalogFoods,
                             recentFoods = recentFoods,
                             foodSearchQuery = foodSearchQuery,
                             foodCatalogResults = foodCatalogResults,

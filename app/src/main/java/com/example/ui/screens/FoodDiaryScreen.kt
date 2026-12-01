@@ -76,13 +76,18 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.FoodCatalogEntity
 import com.example.data.local.FoodEntryEntity
 import com.example.domain.calculator.FoodNutritionEstimator
+import com.example.domain.calculator.WhoMacroFoodRecommender
+import com.example.domain.calculator.WhoMacroFoodRecommender.RecommendationFocus
 import com.example.domain.model.DailyMacroTotals
 import com.example.domain.model.MealType
+import com.example.domain.model.UserProfile
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.VoiceMealInputCard
+import com.example.ui.components.WhoMacroRecommendationsCard
 import com.example.ui.components.formatCalories
 import com.example.util.DateUtils
+import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -93,6 +98,8 @@ fun FoodDiaryScreen(
     totals: DailyMacroTotals,
     calorieTarget: Int,
     recentFoods: List<FoodEntryEntity>,
+    profile: UserProfile = UserProfile(),
+    allCatalogFoods: List<FoodCatalogEntity> = emptyList(),
     foodSearchQuery: String = "",
     foodCatalogResults: List<FoodCatalogEntity> = emptyList(),
     onFoodSearchQueryChanged: (String) -> Unit = {},
@@ -119,9 +126,30 @@ fun FoodDiaryScreen(
     var sheetStartInVoice by remember { mutableStateOf(false) }
     var sheetMealType by remember { mutableStateOf(MealType.BREAKFAST) }
     var editingEntry by remember { mutableStateOf<FoodEntryEntity?>(null) }
+    var sheetInitialCatalogSelection by remember { mutableStateOf<Pair<FoodCatalogEntity, Double>?>(null) }
+    var recommendationFocus by remember { mutableStateOf(RecommendationFocus.BEST_MATCH) }
 
     val entriesByMeal = remember(entries) { entries.groupBy { it.mealType } }
     val isToday = selectedDateIso == DateUtils.todayIso()
+    val effectiveCatalog = if (allCatalogFoods.isNotEmpty()) allCatalogFoods else foodCatalogResults
+    val currentHour = remember(selectedDateIso) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val recommendationSummary = remember(
+        profile,
+        totals,
+        effectiveCatalog,
+        entries,
+        recommendationFocus,
+        currentHour
+    ) {
+        WhoMacroFoodRecommender.recommend(
+            profile = profile,
+            totals = totals,
+            catalog = effectiveCatalog,
+            focus = recommendationFocus,
+            alreadyLoggedNames = entries.map { it.name }.toSet(),
+            currentHour = currentHour
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -246,6 +274,36 @@ fun FoodDiaryScreen(
                             )
                         }
                     }
+                }
+
+                // WHO Macronutrient Gap Food Recommendations
+                item {
+                    WhoMacroRecommendationsCard(
+                        summary = recommendationSummary,
+                        selectedFocus = recommendationFocus,
+                        onSelectFocus = { recommendationFocus = it },
+                        onQuickLogRecommendation = { rec ->
+                            onSaveFood(
+                                null,
+                                rec.suggestedMealType,
+                                rec.food.name,
+                                rec.servingLabel,
+                                rec.calories,
+                                rec.proteinGrams,
+                                rec.carbsGrams,
+                                rec.fatGrams,
+                                false,
+                                rec.servingGrams
+                            )
+                        },
+                        onCustomizeRecommendation = { rec ->
+                            editingEntry = null
+                            sheetStartInVoice = false
+                            sheetMealType = rec.suggestedMealType
+                            sheetInitialCatalogSelection = rec.food to rec.servingGrams
+                            sheetVisible = true
+                        }
+                    )
                 }
 
                 // Prominent Voice Entry Banner inside Meals page
@@ -476,9 +534,11 @@ fun FoodDiaryScreen(
             foodCatalogResults = foodCatalogResults,
             onFoodSearchQueryChanged = onFoodSearchQueryChanged,
             startInVoiceMode = sheetStartInVoice,
+            initialCatalogSelection = sheetInitialCatalogSelection,
             onDismiss = {
                 sheetVisible = false
                 sheetStartInVoice = false
+                sheetInitialCatalogSelection = null
             },
             onSave = { mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
                 onSaveFood(
@@ -495,12 +555,14 @@ fun FoodDiaryScreen(
                 )
                 sheetVisible = false
                 sheetStartInVoice = false
+                sheetInitialCatalogSelection = null
             },
             onDelete = editingEntry?.let { entry ->
                 {
                     onDeleteFood(entry.id)
                     sheetVisible = false
                     sheetStartInVoice = false
+                    sheetInitialCatalogSelection = null
                 }
             }
         )
@@ -530,6 +592,7 @@ fun AddEditFoodBottomSheet(
     foodCatalogResults: List<FoodCatalogEntity> = emptyList(),
     onFoodSearchQueryChanged: (String) -> Unit = {},
     startInVoiceMode: Boolean = false,
+    initialCatalogSelection: Pair<FoodCatalogEntity, Double>? = null,
     onDismiss: () -> Unit,
     onSave: (
         mealType: MealType,
@@ -550,29 +613,59 @@ fun AddEditFoodBottomSheet(
         }
     }
 
+    val prefillItem = if (editingEntry == null) initialCatalogSelection?.first else null
+    val prefillGrams = if (editingEntry == null) {
+        initialCatalogSelection?.second ?: prefillItem?.defaultServingGrams
+    } else null
+    val prefillMult = if (prefillItem != null && prefillGrams != null && prefillItem.defaultServingGrams > 0.0) {
+        prefillGrams / prefillItem.defaultServingGrams
+    } else 1.0
+    val prefillServingLabel = if (prefillItem != null && prefillGrams != null) {
+        if (abs(prefillMult - 1.0) < 0.01) prefillItem.defaultServingLabel
+        else "${String.format(java.util.Locale.US, "%.1f", prefillMult).removeSuffix(".0")}x ${prefillItem.defaultServingLabel}"
+    } else null
+
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var mealType by remember(editingEntry, initialMealType) {
         mutableStateOf(editingEntry?.mealType ?: initialMealType)
     }
-    var name by remember(editingEntry) { mutableStateOf(editingEntry?.name ?: "") }
-    var serving by remember(editingEntry) { mutableStateOf(editingEntry?.serving ?: "") }
-    var caloriesText by remember(editingEntry) {
-        mutableStateOf(editingEntry?.calories?.toString() ?: "")
+    var name by remember(editingEntry, prefillItem) {
+        mutableStateOf(editingEntry?.name ?: prefillItem?.name ?: "")
     }
-    var proteinText by remember(editingEntry) {
-        mutableStateOf(editingEntry?.proteinGrams?.let { formatMacroInput(it) } ?: "")
+    var serving by remember(editingEntry, prefillServingLabel) {
+        mutableStateOf(editingEntry?.serving ?: prefillServingLabel ?: "")
     }
-    var carbsText by remember(editingEntry) {
-        mutableStateOf(editingEntry?.carbsGrams?.let { formatMacroInput(it) } ?: "")
+    var caloriesText by remember(editingEntry, prefillItem, prefillGrams) {
+        mutableStateOf(
+            editingEntry?.calories?.toString()
+                ?: if (prefillItem != null && prefillGrams != null) prefillItem.caloriesForGrams(prefillGrams).toString() else ""
+        )
     }
-    var fatText by remember(editingEntry) {
-        mutableStateOf(editingEntry?.fatGrams?.let { formatMacroInput(it) } ?: "")
+    var proteinText by remember(editingEntry, prefillItem, prefillGrams) {
+        mutableStateOf(
+            editingEntry?.proteinGrams?.let { formatMacroInput(it) }
+                ?: if (prefillItem != null && prefillGrams != null) formatMacroInput(prefillItem.proteinForGrams(prefillGrams)) else ""
+        )
+    }
+    var carbsText by remember(editingEntry, prefillItem, prefillGrams) {
+        mutableStateOf(
+            editingEntry?.carbsGrams?.let { formatMacroInput(it) }
+                ?: if (prefillItem != null && prefillGrams != null) formatMacroInput(prefillItem.carbsForGrams(prefillGrams)) else ""
+        )
+    }
+    var fatText by remember(editingEntry, prefillItem, prefillGrams) {
+        mutableStateOf(
+            editingEntry?.fatGrams?.let { formatMacroInput(it) }
+                ?: if (prefillItem != null && prefillGrams != null) formatMacroInput(prefillItem.fatForGrams(prefillGrams)) else ""
+        )
     }
     var caloriesManuallyEdited by remember(editingEntry) { mutableStateOf(editingEntry != null) }
     var macrosManuallyEdited by remember(editingEntry) { mutableStateOf(editingEntry != null) }
-    var selectedCatalogItem by remember(editingEntry) { mutableStateOf<FoodCatalogEntity?>(null) }
-    var portionMultiplier by remember(editingEntry) { mutableDoubleStateOf(1.0) }
-    var customGramsText by remember(editingEntry) { mutableStateOf("") }
+    var selectedCatalogItem by remember(editingEntry, prefillItem) { mutableStateOf(prefillItem) }
+    var portionMultiplier by remember(editingEntry, prefillMult) { mutableDoubleStateOf(prefillMult) }
+    var customGramsText by remember(editingEntry, prefillGrams) {
+        mutableStateOf(prefillGrams?.roundToInt()?.toString() ?: "")
+    }
     var selectedCategory by remember { mutableStateOf("All") }
     var saveToCatalog by remember(editingEntry) { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }

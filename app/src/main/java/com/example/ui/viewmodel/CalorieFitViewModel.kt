@@ -117,6 +117,9 @@ class CalorieFitViewModel(
         .flatMapLatest { query -> repository.searchFoodCatalog(query) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val allCatalogFoods: StateFlow<List<FoodCatalogEntity>> = repository.allCatalogFoods
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _progressRangeDays = MutableStateFlow(90)
     val progressRangeDays: StateFlow<Int> = _progressRangeDays.asStateFlow()
 

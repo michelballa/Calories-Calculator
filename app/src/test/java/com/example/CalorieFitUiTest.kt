@@ -92,9 +92,18 @@ class CalorieFitUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_steps_count").assertIsDisplayed()
 
-        // Navigate to Meals & verify automatic calorie calculation without entering calories
+        // Navigate to Meals & verify WHO macro gap recommendations + automatic calorie calculation
         composeRule.onNodeWithTag("nav_meals").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("diary_lazy_column")
+            .performScrollToNode(hasTestTag("diary_who_recommendations_card"))
+        composeRule.onNodeWithTag("diary_who_recommendations_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("who_rec_gaps_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("who_rec_focus_high_protein").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("diary_lazy_column")
+            .performScrollToNode(hasTestTag("meals_voice_hero_card"))
+        composeRule.onNodeWithTag("who_rec_carousel").assertIsDisplayed()
         composeRule.onNodeWithTag("meals_voice_hero_card").assertIsDisplayed()
         composeRule.onNodeWithTag("diary_add_food_button").assertIsDisplayed()
         composeRule.onNodeWithTag("diary_add_food_button").performClick()
