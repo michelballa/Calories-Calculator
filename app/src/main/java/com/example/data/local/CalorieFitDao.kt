@@ -117,3 +117,32 @@ interface StepsDao {
     @Query("DELETE FROM daily_steps")
     suspend fun deleteAll()
 }
+
+@Dao
+interface FoodCatalogDao {
+    @Query("SELECT * FROM food_catalog ORDER BY isUserCustom DESC, name ASC")
+    fun observeAllCatalogFoods(): Flow<List<FoodCatalogEntity>>
+
+    @Query(
+        "SELECT * FROM food_catalog " +
+            "WHERE LOWER(name) LIKE '%' || LOWER(:query) || '%' " +
+            "OR LOWER(searchTerms) LIKE '%' || LOWER(:query) || '%' " +
+            "OR LOWER(category) LIKE '%' || LOWER(:query) || '%' " +
+            "ORDER BY isUserCustom DESC, " +
+            "CASE WHEN LOWER(name) LIKE LOWER(:query) || '%' THEN 0 ELSE 1 END, " +
+            "name ASC LIMIT :limit"
+    )
+    fun searchCatalogFoods(query: String, limit: Int = 40): Flow<List<FoodCatalogEntity>>
+
+    @Query("SELECT COUNT(*) FROM food_catalog")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<FoodCatalogEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FoodCatalogEntity)
+
+    @Query("DELETE FROM food_catalog WHERE isUserCustom = 1")
+    suspend fun deleteCustomFoods()
+}

@@ -3,6 +3,9 @@ package com.example.data.repository
 import com.example.data.local.DailyCalorieSummary
 import com.example.data.local.DailyNutritionExportRow
 import com.example.data.local.DailyStepsEntity
+import com.example.data.local.FoodCatalogDao
+import com.example.data.local.FoodCatalogEntity
+import com.example.data.local.FoodCatalogSeed
 import com.example.data.local.FoodEntryDao
 import com.example.data.local.FoodEntryEntity
 import com.example.data.local.StepsDao
@@ -15,17 +18,82 @@ import com.example.domain.model.UserProfile
 import com.example.domain.model.WalkingPace
 import com.example.util.DateUtils
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Locale
 
 class CalorieFitRepository(
     private val foodEntryDao: FoodEntryDao,
     private val weightEntryDao: WeightEntryDao,
     private val stepsDao: StepsDao,
-    private val preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    private val foodCatalogDao: FoodCatalogDao? = null
 ) {
     private val stepsMutex = Mutex()
     val userProfile: Flow<UserProfile> = preferencesRepository.userProfile
+
+    val allCatalogFoods: Flow<List<FoodCatalogEntity>> =
+        foodCatalogDao?.observeAllCatalogFoods() ?: flowOf(FoodCatalogSeed.buildSeedEntities())
+
+    fun searchFoodCatalog(query: String): Flow<List<FoodCatalogEntity>> {
+        val trimmed = query.trim()
+        val dao = foodCatalogDao ?: return flowOf(
+            FoodCatalogSeed.buildSeedEntities().filter { item ->
+                trimmed.isEmpty() ||
+                    item.name.contains(trimmed, ignoreCase = true) ||
+                    item.searchTerms.contains(trimmed, ignoreCase = true) ||
+                    item.category.contains(trimmed, ignoreCase = true)
+            }
+        )
+        return if (trimmed.isEmpty()) {
+            dao.observeAllCatalogFoods()
+        } else {
+            dao.searchCatalogFoods(trimmed)
+        }
+    }
+
+    suspend fun ensureFoodCatalogSeeded() {
+        val dao = foodCatalogDao ?: return
+        if (dao.count() == 0) {
+            dao.insertAll(FoodCatalogSeed.buildSeedEntities())
+        }
+    }
+
+    suspend fun saveCustomFoodToCatalog(
+        name: String,
+        servingLabel: String,
+        servingGrams: Double,
+        calories: Int,
+        proteinGrams: Double,
+        carbsGrams: Double,
+        fatGrams: Double
+    ) {
+        val dao = foodCatalogDao ?: return
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val safeGrams = servingGrams.coerceAtLeast(10.0)
+        val factor = 100.0 / safeGrams
+        val slug = cleanName.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .ifEmpty { System.currentTimeMillis().toString() }
+        dao.upsert(
+            FoodCatalogEntity(
+                id = "custom_$slug",
+                name = cleanName,
+                category = "Custom",
+                searchTerms = "${cleanName.lowercase(Locale.US)}, custom",
+                caloriesPer100g = calories.coerceAtLeast(0) * factor,
+                proteinPer100g = proteinGrams.coerceAtLeast(0.0) * factor,
+                carbsPer100g = carbsGrams.coerceAtLeast(0.0) * factor,
+                fatPer100g = fatGrams.coerceAtLeast(0.0) * factor,
+                defaultServingLabel = servingLabel.ifBlank { "1 serving (${safeGrams.toInt()} g)" },
+                defaultServingGrams = safeGrams,
+                isUserCustom = true
+            )
+        )
+    }
 
     fun observeFoodEntriesForDate(dateIso: String): Flow<List<FoodEntryEntity>> =
         foodEntryDao.observeEntriesForDate(dateIso)
@@ -195,6 +263,7 @@ class CalorieFitRepository(
         foodEntryDao.deleteAll()
         weightEntryDao.deleteAll()
         stepsDao.deleteAll()
+        foodCatalogDao?.deleteCustomFoods()
         preferencesRepository.clearAll()
     }
 }

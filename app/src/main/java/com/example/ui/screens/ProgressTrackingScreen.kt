@@ -72,6 +72,7 @@ import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.CalorieHistoryBarChart
 import com.example.ui.components.ChartPoint
+import com.example.ui.components.CircularStepsRing
 import com.example.ui.components.StepsHistoryBarChart
 import com.example.ui.components.WeightLineChart
 import com.example.ui.components.formatCalories
@@ -675,25 +676,39 @@ fun ProgressTrackingScreen(
                         CalorieFitCard {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                ProgressStatCol(
-                                    label = "Daily Avg",
-                                    value = formatCalories(avgSteps),
-                                    valueColor = MaterialTheme.colorScheme.onBackground
+                                CircularStepsRing(
+                                    steps = avgSteps,
+                                    goal = profile.dailyStepGoal,
+                                    ringSize = 68.dp,
+                                    strokeWidth = 7.dp,
+                                    compact = true,
+                                    modifier = Modifier.testTag("progress_steps_circular_progress")
                                 )
-                                VerticalDivider(modifier = Modifier.height(40.dp), color = MaterialTheme.colorScheme.outline)
-                                ProgressStatCol(
-                                    label = "Step Goal",
-                                    value = formatCalories(profile.dailyStepGoal),
-                                    valueColor = MaterialTheme.colorScheme.primary
-                                )
-                                VerticalDivider(modifier = Modifier.height(40.dp), color = MaterialTheme.colorScheme.outline)
-                                ProgressStatCol(
-                                    label = "Active Burn",
-                                    value = "${formatCalories(totalActiveBurn)} kcal",
-                                    valueColor = MaterialTheme.colorScheme.onBackground
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    ProgressStatCol(
+                                        label = "Daily Avg",
+                                        value = formatCalories(avgSteps),
+                                        valueColor = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    VerticalDivider(modifier = Modifier.height(40.dp), color = MaterialTheme.colorScheme.outline)
+                                    ProgressStatCol(
+                                        label = "Step Goal",
+                                        value = formatCalories(profile.dailyStepGoal),
+                                        valueColor = MaterialTheme.colorScheme.primary
+                                    )
+                                    VerticalDivider(modifier = Modifier.height(40.dp), color = MaterialTheme.colorScheme.outline)
+                                    ProgressStatCol(
+                                        label = "Active Burn",
+                                        value = "${formatCalories(totalActiveBurn)} kcal",
+                                        valueColor = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
                             }
                         }
                     }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.DailyCalorieSummary
 import com.example.data.local.DailyStepsEntity
+import com.example.data.local.FoodCatalogEntity
 import com.example.data.local.FoodEntryEntity
 import com.example.data.local.WeightEntryEntity
 import com.example.data.repository.CalorieFitRepository
@@ -109,6 +110,13 @@ class CalorieFitViewModel(
     val recentFoods: StateFlow<List<FoodEntryEntity>> = repository.observeRecentFoods()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _foodSearchQuery = MutableStateFlow("")
+    val foodSearchQuery: StateFlow<String> = _foodSearchQuery.asStateFlow()
+
+    val foodCatalogResults: StateFlow<List<FoodCatalogEntity>> = _foodSearchQuery
+        .flatMapLatest { query -> repository.searchFoodCatalog(query) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _progressRangeDays = MutableStateFlow(90)
     val progressRangeDays: StateFlow<Int> = _progressRangeDays.asStateFlow()
 
@@ -199,6 +207,7 @@ class CalorieFitViewModel(
 
     init {
         viewModelScope.launch {
+            repository.ensureFoodCatalogSeeded()
             val loaded = repository.userProfile.first()
             syncDraftFromProfile(loaded)
             _isProfileLoaded.value = true
@@ -536,6 +545,10 @@ class CalorieFitViewModel(
         _selectedSummaryDateIso.value = dateIso
     }
 
+    fun updateFoodSearchQuery(query: String) {
+        _foodSearchQuery.value = query
+    }
+
     fun saveFoodEntry(
         existingId: Long?,
         mealType: MealType,
@@ -545,15 +558,19 @@ class CalorieFitViewModel(
         proteinGrams: Double,
         carbsGrams: Double,
         fatGrams: Double,
-        dateIso: String = _selectedDiaryDateIso.value
+        dateIso: String = _selectedDiaryDateIso.value,
+        saveToCatalog: Boolean = false,
+        catalogServingGrams: Double = 100.0
     ) {
         viewModelScope.launch {
+            val cleanName = name.trim()
+            val cleanServing = serving.trim().ifEmpty { "1 serving" }
             val entry = FoodEntryEntity(
                 id = existingId ?: 0L,
                 dateIso = dateIso,
                 mealType = mealType,
-                name = name.trim(),
-                serving = serving.trim().ifEmpty { "1 serving" },
+                name = cleanName,
+                serving = cleanServing,
                 calories = calories.coerceAtLeast(0),
                 proteinGrams = proteinGrams.coerceAtLeast(0.0),
                 carbsGrams = carbsGrams.coerceAtLeast(0.0),
@@ -563,6 +580,17 @@ class CalorieFitViewModel(
                 repository.updateFoodEntry(entry)
             } else {
                 repository.addFoodEntry(entry)
+            }
+            if (saveToCatalog) {
+                repository.saveCustomFoodToCatalog(
+                    name = cleanName,
+                    servingLabel = cleanServing,
+                    servingGrams = catalogServingGrams,
+                    calories = calories,
+                    proteinGrams = proteinGrams,
+                    carbsGrams = carbsGrams,
+                    fatGrams = fatGrams
+                )
             }
         }
     }

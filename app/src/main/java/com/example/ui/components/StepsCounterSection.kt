@@ -4,8 +4,6 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +30,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -117,13 +114,6 @@ fun StepsCounterCard(
         }
     }
 
-    val goal = profile.dailyStepGoal.coerceAtLeast(1)
-    val rawProgress = (stepBurn.steps.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
-        targetValue = rawProgress,
-        animationSpec = tween(durationMillis = 500),
-        label = "step_goal_progress"
-    )
     val distanceText = formatStepDistance(stepBurn, profile.unitSystem)
 
     CalorieFitCard(modifier = modifier.testTag("home_steps_card")) {
@@ -210,46 +200,18 @@ fun StepsCounterCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        Row(
+        Box(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.SpaceBetween
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = formatCalories(stepBurn.steps),
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.testTag("home_steps_count")
-                )
-                Text(
-                    text = "/ ${formatCalories(profile.dailyStepGoal)} steps",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 3.dp)
-                )
-            }
-            Text(
-                text = "${(rawProgress * 100f).roundToInt()}%",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary
+            CircularStepsRing(
+                steps = stepBurn.steps,
+                goal = profile.dailyStepGoal,
+                ringSize = 156.dp,
+                countTestTag = "home_steps_count",
+                modifier = Modifier.testTag("home_steps_circular_progress")
             )
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        LinearProgressIndicator(
-            progress = { animatedProgress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
 
         Spacer(modifier = Modifier.height(14.dp))
 

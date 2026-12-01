@@ -100,6 +100,8 @@ fun CalorieFitNavGraph(
     val diaryEntries by viewModel.diaryEntries.collectAsStateWithLifecycle()
     val diaryTotals by viewModel.diaryTotals.collectAsStateWithLifecycle()
     val recentFoods by viewModel.recentFoods.collectAsStateWithLifecycle()
+    val foodSearchQuery by viewModel.foodSearchQuery.collectAsStateWithLifecycle()
+    val foodCatalogResults by viewModel.foodCatalogResults.collectAsStateWithLifecycle()
     val progressRangeDays by viewModel.progressRangeDays.collectAsStateWithLifecycle()
     val allWeights by viewModel.allWeightEntries.collectAsStateWithLifecycle()
     val filteredWeights by viewModel.filteredWeightEntries.collectAsStateWithLifecycle()
@@ -328,6 +330,9 @@ fun CalorieFitNavGraph(
                             profile = userProfile,
                             todayTotals = todayTotals,
                             recentFoods = recentFoods,
+                            foodSearchQuery = foodSearchQuery,
+                            foodCatalogResults = foodCatalogResults,
+                            onFoodSearchQueryChanged = viewModel::updateFoodSearchQuery,
                             stepBurn = todayStepBurn,
                             liveCadenceSpm = liveCadenceSpm,
                             stepCounterManager = stepCounterManager,
@@ -343,7 +348,7 @@ fun CalorieFitNavGraph(
                                 viewModel.syncDraftFromProfile()
                                 navController.navigate(Routes.PERSONAL_DETAILS)
                             },
-                            onQuickSaveFood = { mealType, name, serving, calories, protein, carbs, fat ->
+                            onQuickSaveFood = { mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
                                 viewModel.saveFoodEntry(
                                     existingId = null,
                                     mealType = mealType,
@@ -353,7 +358,9 @@ fun CalorieFitNavGraph(
                                     proteinGrams = protein,
                                     carbsGrams = carbs,
                                     fatGrams = fat,
-                                    dateIso = DateUtils.todayIso()
+                                    dateIso = DateUtils.todayIso(),
+                                    saveToCatalog = saveToCatalog,
+                                    catalogServingGrams = catalogServingGrams
                                 )
                             },
                             contentPadding = innerPadding
@@ -367,6 +374,9 @@ fun CalorieFitNavGraph(
                             totals = diaryTotals,
                             calorieTarget = userProfile.savedCalorieTarget,
                             recentFoods = recentFoods,
+                            foodSearchQuery = foodSearchQuery,
+                            foodCatalogResults = foodCatalogResults,
+                            onFoodSearchQueryChanged = viewModel::updateFoodSearchQuery,
                             onBack = {
                                 navController.navigate(Routes.HOME) {
                                     popUpTo(Routes.HOME) { inclusive = true }
@@ -375,7 +385,7 @@ fun CalorieFitNavGraph(
                             onPreviousDay = { viewModel.changeDiaryDate(-1) },
                             onNextDay = { viewModel.changeDiaryDate(1) },
                             onJumpToday = { viewModel.setDiaryDate(DateUtils.todayIso()) },
-                            onSaveFood = { existingId, mealType, name, serving, calories, protein, carbs, fat ->
+                            onSaveFood = { existingId, mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
                                 viewModel.saveFoodEntry(
                                     existingId = existingId,
                                     mealType = mealType,
@@ -384,7 +394,9 @@ fun CalorieFitNavGraph(
                                     calories = calories,
                                     proteinGrams = protein,
                                     carbsGrams = carbs,
-                                    fatGrams = fat
+                                    fatGrams = fat,
+                                    saveToCatalog = saveToCatalog,
+                                    catalogServingGrams = catalogServingGrams
                                 )
                             },
                             onDeleteFood = viewModel::deleteFoodEntry,

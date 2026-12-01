@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,15 +30,19 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -53,7 +58,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +73,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.local.FoodCatalogEntity
 import com.example.data.local.FoodEntryEntity
 import com.example.domain.calculator.FoodNutritionEstimator
 import com.example.domain.model.DailyMacroTotals
@@ -75,6 +83,7 @@ import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.VoiceMealInputCard
 import com.example.ui.components.formatCalories
 import com.example.util.DateUtils
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -84,6 +93,9 @@ fun FoodDiaryScreen(
     totals: DailyMacroTotals,
     calorieTarget: Int,
     recentFoods: List<FoodEntryEntity>,
+    foodSearchQuery: String = "",
+    foodCatalogResults: List<FoodCatalogEntity> = emptyList(),
+    onFoodSearchQueryChanged: (String) -> Unit = {},
     onBack: () -> Unit,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
@@ -96,7 +108,9 @@ fun FoodDiaryScreen(
         calories: Int,
         protein: Double,
         carbs: Double,
-        fat: Double
+        fat: Double,
+        saveToCatalog: Boolean,
+        catalogServingGrams: Double
     ) -> Unit,
     onDeleteFood: (Long) -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp)
@@ -458,13 +472,27 @@ fun FoodDiaryScreen(
             initialMealType = sheetMealType,
             editingEntry = editingEntry,
             recentFoods = recentFoods,
+            foodSearchQuery = foodSearchQuery,
+            foodCatalogResults = foodCatalogResults,
+            onFoodSearchQueryChanged = onFoodSearchQueryChanged,
             startInVoiceMode = sheetStartInVoice,
             onDismiss = {
                 sheetVisible = false
                 sheetStartInVoice = false
             },
-            onSave = { mealType, name, serving, calories, protein, carbs, fat ->
-                onSaveFood(editingEntry?.id, mealType, name, serving, calories, protein, carbs, fat)
+            onSave = { mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
+                onSaveFood(
+                    editingEntry?.id,
+                    mealType,
+                    name,
+                    serving,
+                    calories,
+                    protein,
+                    carbs,
+                    fat,
+                    saveToCatalog,
+                    catalogServingGrams
+                )
                 sheetVisible = false
                 sheetStartInVoice = false
             },
@@ -479,12 +507,28 @@ fun FoodDiaryScreen(
     }
 }
 
+private val catalogCategories = listOf(
+    "All",
+    "Meals & Dishes",
+    "Protein & Meat",
+    "Dairy & Eggs",
+    "Grains & Breads",
+    "Fruits",
+    "Veggies & Salads",
+    "Legumes & Nuts",
+    "Snacks & Drinks",
+    "Custom"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditFoodBottomSheet(
     initialMealType: MealType,
     editingEntry: FoodEntryEntity?,
     recentFoods: List<FoodEntryEntity>,
+    foodSearchQuery: String = "",
+    foodCatalogResults: List<FoodCatalogEntity> = emptyList(),
+    onFoodSearchQueryChanged: (String) -> Unit = {},
     startInVoiceMode: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (
@@ -494,10 +538,18 @@ fun AddEditFoodBottomSheet(
         calories: Int,
         protein: Double,
         carbs: Double,
-        fat: Double
+        fat: Double,
+        saveToCatalog: Boolean,
+        catalogServingGrams: Double
     ) -> Unit,
     onDelete: (() -> Unit)?
 ) {
+    DisposableEffect(Unit) {
+        onDispose {
+            onFoodSearchQueryChanged("")
+        }
+    }
+
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var mealType by remember(editingEntry, initialMealType) {
         mutableStateOf(editingEntry?.mealType ?: initialMealType)
@@ -518,17 +570,58 @@ fun AddEditFoodBottomSheet(
     }
     var caloriesManuallyEdited by remember(editingEntry) { mutableStateOf(editingEntry != null) }
     var macrosManuallyEdited by remember(editingEntry) { mutableStateOf(editingEntry != null) }
+    var selectedCatalogItem by remember(editingEntry) { mutableStateOf<FoodCatalogEntity?>(null) }
+    var portionMultiplier by remember(editingEntry) { mutableDoubleStateOf(1.0) }
+    var customGramsText by remember(editingEntry) { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+    var saveToCatalog by remember(editingEntry) { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val liveEstimate = remember(name, serving, recentFoods) {
-        FoodNutritionEstimator.estimate(
-            foodName = name,
-            servingText = serving,
-            recentFoods = recentFoods
-        )
+    val availableCategories = remember(foodCatalogResults) {
+        val hasCustom = foodCatalogResults.any { it.isUserCustom || it.category == "Custom" }
+        catalogCategories.filter { it != "Custom" || hasCustom }
     }
-    val foodSuggestions = remember(name) {
-        FoodNutritionEstimator.searchSuggestions(name, limit = 5)
+
+    val filteredCatalog = remember(foodCatalogResults, selectedCategory) {
+        if (selectedCategory == "All") {
+            foodCatalogResults
+        } else {
+            foodCatalogResults.filter { it.category == selectedCategory }
+        }
+    }
+
+    val liveEstimate = remember(name, serving, recentFoods, selectedCatalogItem) {
+        if (selectedCatalogItem != null) {
+            null
+        } else {
+            FoodNutritionEstimator.estimate(
+                foodName = name,
+                servingText = serving,
+                recentFoods = recentFoods
+            )
+        }
+    }
+    val foodSuggestions = remember(name, selectedCatalogItem) {
+        if (selectedCatalogItem != null) emptyList() else FoodNutritionEstimator.searchSuggestions(name, limit = 5)
+    }
+
+    fun applyCatalogPortion(
+        item: FoodCatalogEntity,
+        grams: Double,
+        servingLabel: String
+    ) {
+        val safeGrams = grams.coerceAtLeast(1.0)
+        selectedCatalogItem = item
+        name = item.name
+        serving = servingLabel
+        caloriesManuallyEdited = false
+        macrosManuallyEdited = false
+        caloriesText = item.caloriesForGrams(safeGrams).toString()
+        proteinText = formatMacroInput(item.proteinForGrams(safeGrams))
+        carbsText = formatMacroInput(item.carbsForGrams(safeGrams))
+        fatText = formatMacroInput(item.fatForGrams(safeGrams))
+        saveToCatalog = false
+        errorMessage = null
     }
 
     fun applyEstimate(
@@ -626,6 +719,255 @@ fun AddEditFoodBottomSheet(
                 }
             )
 
+            // Offline Room Food Database Browser & Search
+            if (editingEntry == null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Offline Food Database",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        OutlinedTextField(
+                            value = foodSearchQuery,
+                            onValueChange = { updated ->
+                                onFoodSearchQueryChanged(updated)
+                                if (updated.isNotBlank() && selectedCategory != "All") {
+                                    selectedCategory = "All"
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "Search food database"
+                                )
+                            },
+                            trailingIcon = {
+                                if (foodSearchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { onFoodSearchQueryChanged("") },
+                                        modifier = Modifier.testTag("food_catalog_clear_search")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Clear search"
+                                        )
+                                    }
+                                }
+                            },
+                            label = { Text("Search Food Database") },
+                            placeholder = { Text("e.g. egg, chicken, banana, dal...") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("food_catalog_search_input")
+                        )
+
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(availableCategories) { category ->
+                                FilterChip(
+                                    selected = selectedCategory == category,
+                                    onClick = { selectedCategory = category },
+                                    label = { Text(category, style = MaterialTheme.typography.labelSmall) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    modifier = Modifier.testTag(
+                                        "food_category_chip_${category.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
+                                    )
+                                )
+                            }
+                        }
+
+                        if (filteredCatalog.isEmpty()) {
+                            Text(
+                                text = "No matching foods found in local database. Enter details below.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 156.dp)
+                                    .testTag("food_catalog_results_list"),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(filteredCatalog, key = { it.id }) { item ->
+                                    val isSelected = selectedCatalogItem?.id == item.id
+                                    Surface(
+                                        onClick = {
+                                            portionMultiplier = 1.0
+                                            customGramsText = item.defaultServingGrams.roundToInt().toString()
+                                            applyCatalogPortion(
+                                                item = item,
+                                                grams = item.defaultServingGrams,
+                                                servingLabel = item.defaultServingLabel
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        },
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant
+                                            }
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("food_catalog_item_${item.id}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = item.name,
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    if (isSelected) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.CheckCircle,
+                                                            contentDescription = "Selected",
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = "${item.defaultServingLabel} · P ${formatMacroInput(item.proteinForGrams(item.defaultServingGrams))}g · C ${formatMacroInput(item.carbsForGrams(item.defaultServingGrams))}g · F ${formatMacroInput(item.fatForGrams(item.defaultServingGrams))}g",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Text(
+                                                text = "${item.defaultServingCalories} kcal",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Selected Catalog Food Portion Scaler
+            selectedCatalogItem?.let { item ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("food_selected_catalog_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${item.name} (${caloriesText.ifBlank { item.defaultServingCalories.toString() }} kcal)",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Adjust portion size or grams — nutrition updates offline",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(
+                                onClick = { selectedCatalogItem = null },
+                                modifier = Modifier.testTag("food_clear_selected_catalog")
+                            ) {
+                                Text("Manual")
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val multipliers = listOf(0.5, 1.0, 1.5, 2.0)
+                            items(multipliers) { mult ->
+                                val multLabel = if (mult % 1.0 == 0.0) "${mult.roundToInt()}x" else "${mult}x"
+                                val multTag = multLabel.replace(".", "_")
+                                FilterChip(
+                                    selected = abs(portionMultiplier - mult) < 0.01,
+                                    onClick = {
+                                        portionMultiplier = mult
+                                        val scaledGrams = item.defaultServingGrams * mult
+                                        customGramsText = scaledGrams.roundToInt().toString()
+                                        val scaledServing = if (mult == 1.0) {
+                                            item.defaultServingLabel
+                                        } else {
+                                            "$multLabel ${item.defaultServingLabel}"
+                                        }
+                                        applyCatalogPortion(item, scaledGrams, scaledServing)
+                                    },
+                                    label = { Text(multLabel) },
+                                    modifier = Modifier.testTag("food_portion_mult_$multTag")
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = customGramsText,
+                            onValueChange = { raw ->
+                                val filtered = filterDecimal(raw)
+                                customGramsText = filtered
+                                val grams = filtered.toDoubleOrNull()
+                                if (grams != null && grams > 0.0) {
+                                    portionMultiplier = grams / item.defaultServingGrams.coerceAtLeast(1.0)
+                                    applyCatalogPortion(item, grams, "${grams.roundToInt()} g")
+                                }
+                            },
+                            label = { Text("Exact Weight (grams)") },
+                            suffix = { Text("g") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("food_custom_grams_input")
+                        )
+                    }
+                }
+            }
+
             // Recent Foods reuse chips
             if (editingEntry == null && recentFoods.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -649,6 +991,7 @@ fun AddEditFoodBottomSheet(
                         items(recentFoods) { recent ->
                             AssistChip(
                                 onClick = {
+                                    selectedCatalogItem = null
                                     name = recent.name
                                     serving = recent.serving
                                     caloriesText = recent.calories.toString()
@@ -669,6 +1012,7 @@ fun AddEditFoodBottomSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { updatedName ->
+                    selectedCatalogItem = null
                     name = updatedName
                     errorMessage = null
                     if (updatedName.isBlank()) {
@@ -892,6 +1236,28 @@ fun AddEditFoodBottomSheet(
                 )
             }
 
+            if (editingEntry == null && selectedCatalogItem == null && name.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { saveToCatalog = !saveToCatalog }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = saveToCatalog,
+                        onCheckedChange = { saveToCatalog = it },
+                        modifier = Modifier.testTag("food_save_to_catalog_checkbox")
+                    )
+                    Text(
+                        text = "Save \"${name.trim()}\" to offline Food Database",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
             if (errorMessage != null) {
                 Text(
                     text = errorMessage!!,
@@ -944,7 +1310,21 @@ fun AddEditFoodBottomSheet(
                         return@CalorieFitPrimaryButton
                     }
 
-                    onSave(mealType, trimmedName, resolvedServing, resolvedCals, resolvedP, resolvedC, resolvedF)
+                    val parsedServingGrams = Regex("(\\d+(?:\\.\\d+)?)\\s*(?:g|gram|grams|ml)\\b", RegexOption.IGNORE_CASE)
+                        .find(resolvedServing)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: 100.0
+
+                    onSave(
+                        mealType,
+                        trimmedName,
+                        resolvedServing,
+                        resolvedCals,
+                        resolvedP,
+                        resolvedC,
+                        resolvedF,
+                        saveToCatalog && selectedCatalogItem == null,
+                        parsedServingGrams
+                    )
                 },
                 modifier = Modifier.testTag("food_save_button")
             )

@@ -123,6 +123,101 @@ fun CircularCalorieRing(
 }
 
 @Composable
+fun CircularStepsRing(
+    steps: Int,
+    goal: Int,
+    modifier: Modifier = Modifier,
+    ringSize: Dp = 156.dp,
+    strokeWidth: Dp = 15.dp,
+    compact: Boolean = false,
+    countTestTag: String? = null
+) {
+    val safeGoal = goal.coerceAtLeast(1)
+    val rawRatio = (steps.toFloat() / safeGoal.toFloat()).coerceIn(0f, 1f)
+    val goalReached = steps >= safeGoal
+    val animatedSweep by animateFloatAsState(
+        targetValue = rawRatio * 360f,
+        animationSpec = tween(durationMillis = 600),
+        label = "steps_ring_sweep"
+    )
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = if (goalReached) BrandGreen else MaterialTheme.colorScheme.primary
+    val secondaryColor = BrandGreenBright
+    val pct = (rawRatio * 100f).roundToInt()
+
+    Box(
+        modifier = modifier.size(ringSize),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = strokeWidth.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+            val topLeft = Offset(inset, inset)
+
+            drawArc(
+                color = trackColor,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+
+            if (animatedSweep > 0f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(primaryColor, secondaryColor, primaryColor)
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = animatedSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (compact) {
+                Text(
+                    text = "$pct%",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = primaryColor
+                )
+                Text(
+                    text = "goal",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    text = "$pct%",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = primaryColor
+                )
+                Text(
+                    text = formatCalories(steps),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = if (countTestTag != null) Modifier.testTag(countTestTag) else Modifier
+                )
+                Text(
+                    text = "of ${formatCalories(goal)} steps",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun MacroDonutChart(
     macroTargets: MacroTargets,
     modifier: Modifier = Modifier,

@@ -24,7 +24,8 @@ class CalorieFitApplication : Application() {
             foodEntryDao = database.foodEntryDao(),
             weightEntryDao = database.weightEntryDao(),
             stepsDao = database.stepsDao(),
-            preferencesRepository = preferencesRepository
+            preferencesRepository = preferencesRepository,
+            foodCatalogDao = database.foodCatalogDao()
         )
     }
 

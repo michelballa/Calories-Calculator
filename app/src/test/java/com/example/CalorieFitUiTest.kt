@@ -83,6 +83,8 @@ class CalorieFitUiTest {
         composeRule.onNodeWithText("CalorieFit").assertIsDisplayed()
         composeRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_steps_card"))
         composeRule.onNodeWithTag("home_steps_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_steps_circular_progress").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_steps_count").assertIsDisplayed()
 
         // Navigate to Meals & verify automatic calorie calculation without entering calories
         composeRule.onNodeWithTag("nav_meals").performClick()
@@ -91,9 +93,9 @@ class CalorieFitUiTest {
         composeRule.onNodeWithTag("diary_add_food_button").assertIsDisplayed()
         composeRule.onNodeWithTag("diary_add_food_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("food_name_input").performTextInput("2 boiled eggs")
+        composeRule.onNodeWithTag("food_name_input").performScrollTo().performTextInput("2 boiled eggs")
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("food_calories_input").assertTextContains("155")
+        composeRule.onNodeWithTag("food_calories_input").performScrollTo().assertTextContains("155")
         composeRule.onNodeWithTag("food_auto_estimate_banner").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("food_save_button").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -101,6 +103,26 @@ class CalorieFitUiTest {
         }
         composeRule.onNodeWithTag("diary_lazy_column").performScrollToNode(hasText("2 boiled eggs"))
         composeRule.onNodeWithText("2 boiled eggs").assertIsDisplayed()
+
+        // Search and select food from offline Room food catalog with portion scaling
+        composeRule.onNodeWithTag("diary_add_food_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("food_catalog_search_input").performScrollTo().performTextInput("banana")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("food_catalog_item_banana").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("food_catalog_item_banana").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("food_selected_catalog_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("food_portion_mult_2x").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("food_calories_input").performScrollTo().assertTextContains("210")
+        composeRule.onNodeWithTag("food_save_button").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("food_save_button").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("diary_lazy_column").performScrollToNode(hasText("Banana"))
+        composeRule.onNodeWithText("Banana").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_progress").performClick()
         composeRule.waitForIdle()
@@ -130,6 +152,7 @@ class CalorieFitUiTest {
         composeRule.onNodeWithTag("progress_tab_steps").assertIsDisplayed()
         composeRule.onNodeWithTag("progress_tab_steps").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("progress_steps_circular_progress").assertIsDisplayed()
         composeRule.onNodeWithTag("progress_who_activity_card").assertIsDisplayed()
 
         // Open separate Daily Summary page from Progress
@@ -138,6 +161,9 @@ class CalorieFitUiTest {
         composeRule.onNodeWithTag("daily_summary_net_card").assertIsDisplayed()
         composeRule.onNodeWithTag("daily_summary_mj_summary").assertIsDisplayed()
         composeRule.onNodeWithTag("daily_summary_who_balance_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("daily_summary_lazy_column")
+            .performScrollToNode(hasTestTag("daily_summary_steps_circle"))
+        composeRule.onNodeWithTag("daily_summary_steps_circle").assertIsDisplayed()
         composeRule.onNodeWithTag("daily_summary_back_button").assertIsDisplayed()
         composeRule.onNodeWithTag("daily_summary_back_button").performClick()
         composeRule.waitForIdle()

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.local.FoodCatalogEntity
 import com.example.data.local.FoodEntryEntity
 import com.example.domain.calculator.CalorieCalculator
 import com.example.domain.model.DailyMacroTotals
@@ -75,6 +76,9 @@ fun HomeDashboardScreen(
     profile: UserProfile,
     todayTotals: DailyMacroTotals,
     recentFoods: List<FoodEntryEntity>,
+    foodSearchQuery: String = "",
+    foodCatalogResults: List<FoodCatalogEntity> = emptyList(),
+    onFoodSearchQueryChanged: (String) -> Unit = {},
     stepBurn: StepBurnResult,
     liveCadenceSpm: Int,
     stepCounterManager: StepCounterManager,
@@ -94,7 +98,9 @@ fun HomeDashboardScreen(
         calories: Int,
         protein: Double,
         carbs: Double,
-        fat: Double
+        fat: Double,
+        saveToCatalog: Boolean,
+        catalogServingGrams: Double
     ) -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
@@ -416,13 +422,26 @@ fun HomeDashboardScreen(
             initialMealType = quickAddMealType,
             editingEntry = null,
             recentFoods = recentFoods,
+            foodSearchQuery = foodSearchQuery,
+            foodCatalogResults = foodCatalogResults,
+            onFoodSearchQueryChanged = onFoodSearchQueryChanged,
             startInVoiceMode = quickAddInVoiceMode,
             onDismiss = {
                 showQuickAddSheet = false
                 quickAddInVoiceMode = false
             },
-            onSave = { mealType, name, serving, calories, protein, carbs, fat ->
-                onQuickSaveFood(mealType, name, serving, calories, protein, carbs, fat)
+            onSave = { mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
+                onQuickSaveFood(
+                    mealType,
+                    name,
+                    serving,
+                    calories,
+                    protein,
+                    carbs,
+                    fat,
+                    saveToCatalog,
+                    catalogServingGrams
+                )
                 showQuickAddSheet = false
                 quickAddInVoiceMode = false
             },

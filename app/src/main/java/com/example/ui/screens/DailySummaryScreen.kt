@@ -65,6 +65,7 @@ import com.example.domain.model.StepBurnResult
 import com.example.domain.model.UserProfile
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CircularCalorieRing
+import com.example.ui.components.CircularStepsRing
 import com.example.ui.components.MacroProgressBarRow
 import com.example.ui.components.formatCalories
 import com.example.ui.components.formatStepDistance
@@ -239,7 +240,8 @@ fun DailySummaryScreen(
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .widthIn(max = 600.dp),
+                .widthIn(max = 600.dp)
+                .testTag("daily_summary_lazy_column"),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -506,11 +508,31 @@ fun DailySummaryScreen(
                                 )
                             }
                         }
-                        Text(
-                            text = "${formatCalories(stepBurn.steps)} steps",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${formatCalories(stepBurn.steps)} steps",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "/ ${formatCalories(profile.dailyStepGoal)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            CircularStepsRing(
+                                steps = stepBurn.steps,
+                                goal = profile.dailyStepGoal,
+                                ringSize = 52.dp,
+                                strokeWidth = 6.dp,
+                                compact = true,
+                                modifier = Modifier.testTag("daily_summary_steps_circle")
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
