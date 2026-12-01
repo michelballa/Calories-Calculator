@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.CalorieFitPrimaryButton
+import com.example.ui.components.FloatingOnboardingBackdrop
 import com.example.ui.components.OnboardingHeroIllustration
 import kotlinx.coroutines.launch
 
@@ -103,8 +104,13 @@ fun OnboardingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                OnboardingHeroIllustration(page = pageIndex)
-                Spacer(modifier = Modifier.height(32.dp))
+                FloatingOnboardingBackdrop {
+                    OnboardingHeroIllustration(
+                        page = pageIndex,
+                        heroSize = 208.dp
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = page.title,
                     style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),

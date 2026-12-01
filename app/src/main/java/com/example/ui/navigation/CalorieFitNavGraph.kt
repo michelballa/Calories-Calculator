@@ -26,6 +26,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -86,7 +87,9 @@ private val mainTabs = listOf(
 @Composable
 fun CalorieFitNavGraph(
     viewModel: CalorieFitViewModel,
-    stepCounterManager: StepCounterManager
+    stepCounterManager: StepCounterManager,
+    requestedRoute: String? = null,
+    onConsumeRequestedRoute: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val isProfileLoaded by viewModel.isProfileLoaded.collectAsStateWithLifecycle()
@@ -117,6 +120,19 @@ fun CalorieFitNavGraph(
     val currentRoute = currentDestination?.route
 
     val showMainNavBar = currentRoute in setOf(Routes.HOME, Routes.DIARY, Routes.PROGRESS)
+
+    LaunchedEffect(isProfileLoaded, userProfile.hasCompletedOnboarding, requestedRoute) {
+        val route = requestedRoute ?: return@LaunchedEffect
+        if (isProfileLoaded && userProfile.hasCompletedOnboarding) {
+            if (route in setOf(Routes.HOME, Routes.DIARY, Routes.DAILY_SUMMARY, Routes.PROGRESS, Routes.SETTINGS)) {
+                navController.navigate(route) {
+                    popUpTo(Routes.HOME) { saveState = true }
+                    launchSingleTop = true
+                }
+            }
+            onConsumeRequestedRoute()
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 600.dp && showMainNavBar

@@ -8,6 +8,7 @@ import com.example.notifications.ReminderScheduler
 import com.example.sensors.StepCounterManager
 import com.example.sensors.StepCounterService
 import com.example.sensors.StepTrackingCoordinator
+import com.example.widget.CalorieFitWidgetUpdater
 
 class CalorieFitApplication : Application() {
 
@@ -25,7 +26,8 @@ class CalorieFitApplication : Application() {
             weightEntryDao = database.weightEntryDao(),
             stepsDao = database.stepsDao(),
             preferencesRepository = preferencesRepository,
-            foodCatalogDao = database.foodCatalogDao()
+            foodCatalogDao = database.foodCatalogDao(),
+            onWidgetDataChanged = { CalorieFitWidgetUpdater.scheduleAsyncUpdate(this) }
         )
     }
 

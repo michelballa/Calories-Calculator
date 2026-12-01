@@ -39,6 +39,7 @@ class CalorieFitUiTest {
 
         // Step through Onboarding (3 pages) or click Continue until Get Started -> Personal Details
         composeRule.onNodeWithText("Know Your Calories").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_moving_orbs").assertIsDisplayed()
         composeRule.onNodeWithTag("onboarding_hero_image_0").assertIsDisplayed()
         composeRule.onNodeWithTag("onboarding_get_started_button").performClick()
         composeRule.waitForIdle()
@@ -81,9 +82,14 @@ class CalorieFitUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("CalorieFit").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_moving_orbs_canvas"))
+        composeRule.onNodeWithTag("home_moving_orbs_canvas").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_steps_card"))
         composeRule.onNodeWithTag("home_steps_card").assertIsDisplayed()
         composeRule.onNodeWithTag("home_steps_circular_progress").assertIsDisplayed()
+        composeRule.onNodeWithTag("steps_moving_runner_track").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_steps_count").assertIsDisplayed()
 
         // Navigate to Meals & verify automatic calorie calculation without entering calories
@@ -178,6 +184,7 @@ class CalorieFitUiTest {
         composeRule.onNodeWithTag("settings_bmi_calculator").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_step_goal").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_background_steps_switch").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_pin_widget").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_export_csv").performScrollTo().assertIsDisplayed()
     }
 }

@@ -1,11 +1,14 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -16,6 +19,8 @@ import com.example.sensors.StepCounterService
 import com.example.ui.navigation.CalorieFitNavGraph
 import com.example.ui.theme.CalorieFitTheme
 import com.example.ui.viewmodel.CalorieFitViewModel
+import com.example.widget.CalorieFitWidgetConstants
+import com.example.widget.CalorieFitWidgetUpdater
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -28,9 +33,12 @@ class MainActivity : ComponentActivity() {
 
     private val stepCounterManager: StepCounterManager by lazy { app.stepCounterManager }
 
+    private var requestedRoute by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        requestedRoute = intent?.getStringExtra(CalorieFitWidgetConstants.EXTRA_INITIAL_ROUTE)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -45,15 +53,27 @@ class MainActivity : ComponentActivity() {
             CalorieFitTheme(themeMode = userProfile.themeMode) {
                 CalorieFitNavGraph(
                     viewModel = viewModel,
-                    stepCounterManager = stepCounterManager
+                    stepCounterManager = stepCounterManager,
+                    requestedRoute = requestedRoute,
+                    onConsumeRequestedRoute = { requestedRoute = null }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val route = intent.getStringExtra(CalorieFitWidgetConstants.EXTRA_INITIAL_ROUTE)
+        if (!route.isNullOrBlank()) {
+            requestedRoute = route
         }
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.refreshTodayDate()
+        CalorieFitWidgetUpdater.scheduleAsyncUpdate(this)
         app.stepTrackingCoordinator.isActivityForeground = true
         syncStepTrackingState(viewModel.userProfile.value)
     }

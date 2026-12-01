@@ -213,6 +213,15 @@ fun StepsCounterCard(
             )
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        AnimatedStepRunnerTrack(
+            steps = stepBurn.steps,
+            goal = profile.dailyStepGoal,
+            walkingPace = stepBurn.pace,
+            liveCadenceSpm = liveCadenceSpm
+        )
+
         Spacer(modifier = Modifier.height(14.dp))
 
         Row(

@@ -351,8 +351,8 @@ class CalorieFitCalculatorBenchmarkSuiteTest {
             BmiBenchmark(98.0, 175.0, 32.00, WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_1, BmiCalculatorModule.BmiStatusGroup.OBESE),
             // 112 / 1.75^2 = 36.571 -> Obesity Class II
             BmiBenchmark(112.0, 175.0, 36.57, WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_2, BmiCalculatorModule.BmiStatusGroup.OBESE),
-            // 130 / 1.75^2 = 42.449 -> Obesity Class III
-            BmiBenchmark(130.0, 175.0, 42.45, WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3, BmiCalculatorModule.BmiStatusGroup.OBESE)
+            // 130 / 1.75^2 = 42.44898 -> Obesity Class III (rounds to 42.4)
+            BmiBenchmark(130.0, 175.0, 42.449, WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3, BmiCalculatorModule.BmiStatusGroup.OBESE)
         )
 
         cases.forEach { case ->
@@ -365,7 +365,9 @@ class CalorieFitCalculatorBenchmarkSuiteTest {
             val result = (outcome as BmiCalculatorModule.BmiOutcome.Success).result
 
             assertEquals(case.expectedBmi, result.bmi, 0.02)
-            assertEquals((case.expectedBmi * 10.0).roundToInt() / 10.0, result.bmiRounded, 0.01)
+            val heightMExact = case.heightCm / 100.0
+            val exactRounded = ((case.weightKg / heightMExact.pow(2)) * 10.0).roundToInt() / 10.0
+            assertEquals(exactRounded, result.bmiRounded, 0.001)
             assertEquals(case.expectedCategory, result.whoCategory)
             assertEquals(case.expectedGroup, result.statusGroup)
 

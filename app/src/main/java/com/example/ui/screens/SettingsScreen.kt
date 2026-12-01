@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -78,6 +81,7 @@ import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitLogo
 import com.example.ui.components.formatCalories
 import com.example.ui.components.rememberCsvExportLauncher
+import com.example.widget.CalorieFitWidgetReceiver
 import kotlin.math.roundToInt
 
 @Composable
@@ -109,6 +113,7 @@ fun SettingsScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var notificationStatusNote by remember { mutableStateOf<String?>(null) }
     var exportStatusNote by remember { mutableStateOf<String?>(null) }
+    var widgetStatusNote by remember { mutableStateOf<String?>(null) }
 
     val triggerCsvExport = rememberCsvExportLauncher(
         onBuildCsv = onBuildExportCsv,
@@ -347,6 +352,31 @@ fun SettingsScreen(
             }
 
             CalorieFitCard {
+                SettingsRow(
+                    icon = Icons.Rounded.Widgets,
+                    title = "Home Screen Widget",
+                    subtitle = widgetStatusNote ?: "Pin daily calories & steps widget to your home screen",
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = AppWidgetManager.getInstance(context)
+                            if (manager.isRequestPinAppWidgetSupported) {
+                                val provider = ComponentName(context, CalorieFitWidgetReceiver::class.java)
+                                val requested = manager.requestPinAppWidget(provider, null, null)
+                                widgetStatusNote = if (requested) {
+                                    "Confirm on your launcher to place the CalorieFit widget."
+                                } else {
+                                    "Long-press your home screen and choose Widgets → CalorieFit."
+                                }
+                            } else {
+                                widgetStatusNote = "Long-press your home screen and choose Widgets → CalorieFit."
+                            }
+                        } else {
+                            widgetStatusNote = "Long-press your home screen and choose Widgets → CalorieFit."
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_pin_widget")
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 SettingsRow(
                     icon = Icons.Outlined.FileDownload,
                     title = "Export Progress & Weight (CSV)",

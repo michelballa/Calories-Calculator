@@ -60,6 +60,9 @@ interface FoodEntryDao {
     )
     suspend fun getAllDailyNutrition(): List<DailyNutritionExportRow>
 
+    @Query("SELECT COALESCE(SUM(calories), 0) FROM food_entries WHERE dateIso = :dateIso")
+    suspend fun getCaloriesForDate(dateIso: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: FoodEntryEntity): Long
 

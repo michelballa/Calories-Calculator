@@ -1,7 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,9 +64,11 @@ import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitLogo
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.CircularCalorieRing
+import com.example.ui.components.FloatingEnergyOrbsCanvas
 import com.example.ui.components.MacroProgressBarRow
 import com.example.ui.components.StepsCounterCard
 import com.example.ui.components.formatCalories
+import kotlinx.coroutines.launch
 import com.example.ui.theme.BrandGreen
 import com.example.ui.theme.CarbsAmber
 import com.example.ui.theme.CarbsAmberSoft
@@ -224,16 +232,43 @@ fun HomeDashboardScreen(
 
             // Calorie Ring Card
             item {
+                val isOver = targetCalories > 0 && remaining < 0
+                val orbBurstAnim = remember { Animatable(0f) }
+                val orbScope = rememberCoroutineScope()
                 CalorieFitCard {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularCalorieRing(
-                            consumed = todayTotals.calories,
-                            target = targetCalories
-                        )
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(228.dp)
+                                .testTag("home_moving_orbs_canvas")
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    orbScope.launch {
+                                        orbBurstAnim.snapTo(0f)
+                                        orbBurstAnim.animateTo(
+                                            targetValue = 1f,
+                                            animationSpec = tween(durationMillis = 680, easing = LinearEasing)
+                                        )
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            FloatingEnergyOrbsCanvas(
+                                isOverTarget = isOver,
+                                burstTriggerFraction = orbBurstAnim.value
+                            )
+                            CircularCalorieRing(
+                                consumed = todayTotals.calories,
+                                target = targetCalories
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly

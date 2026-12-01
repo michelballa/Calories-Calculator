@@ -666,7 +666,8 @@ fun StepsHistoryBarChart(
 @Composable
 fun OnboardingHeroIllustration(
     page: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    heroSize: Dp = 236.dp
 ) {
     val (drawableRes, description) = when (page) {
         0 -> R.drawable.img_onboarding_calories to "Healthy nutrition bowl, fitness dumbbell, and calorie energy illustration"
@@ -676,7 +677,7 @@ fun OnboardingHeroIllustration(
 
     Surface(
         modifier = modifier
-            .size(236.dp)
+            .size(heroSize)
             .testTag("onboarding_hero_image_$page"),
         shape = RoundedCornerShape(36.dp),
         color = Color.White,

@@ -28,7 +28,8 @@ class CalorieFitRepository(
     private val weightEntryDao: WeightEntryDao,
     private val stepsDao: StepsDao,
     private val preferencesRepository: UserPreferencesRepository,
-    private val foodCatalogDao: FoodCatalogDao? = null
+    private val foodCatalogDao: FoodCatalogDao? = null,
+    private val onWidgetDataChanged: (() -> Unit)? = null
 ) {
     private val stepsMutex = Mutex()
     val userProfile: Flow<UserProfile> = preferencesRepository.userProfile
@@ -138,6 +139,7 @@ class CalorieFitRepository(
                         lastSensorTotal = totalSinceReboot
                     )
                 )
+                onWidgetDataChanged?.invoke()
                 return
             }
 
@@ -155,6 +157,7 @@ class CalorieFitRepository(
                     updatedAt = System.currentTimeMillis()
                 )
             )
+            onWidgetDataChanged?.invoke()
         }
     }
 
@@ -163,16 +166,17 @@ class CalorieFitRepository(
         stepsMutex.withLock {
             val existing = stepsDao.getStepsForDate(dateIso)
             val updatedSteps = ((existing?.steps ?: 0) + deltaSteps).coerceAtLeast(0)
-            stepsDao.upsert(
-                DailyStepsEntity(
-                    dateIso = dateIso,
-                    steps = updatedSteps,
-                    lastSensorTotal = existing?.lastSensorTotal,
-                    updatedAt = System.currentTimeMillis()
+                stepsDao.upsert(
+                    DailyStepsEntity(
+                        dateIso = dateIso,
+                        steps = updatedSteps,
+                        lastSensorTotal = existing?.lastSensorTotal,
+                        updatedAt = System.currentTimeMillis()
+                    )
                 )
-            )
+            }
+            onWidgetDataChanged?.invoke()
         }
-    }
 
     suspend fun setManualStepsForDate(dateIso: String, steps: Int) {
         stepsMutex.withLock {
@@ -186,25 +190,40 @@ class CalorieFitRepository(
                 )
             )
         }
+        onWidgetDataChanged?.invoke()
     }
 
-    suspend fun updateDailyStepGoal(goal: Int) =
+    suspend fun updateDailyStepGoal(goal: Int) {
         preferencesRepository.updateDailyStepGoal(goal)
+        onWidgetDataChanged?.invoke()
+    }
 
-    suspend fun updateWalkingPace(pace: WalkingPace) =
+    suspend fun updateWalkingPace(pace: WalkingPace) {
         preferencesRepository.updateWalkingPace(pace)
+        onWidgetDataChanged?.invoke()
+    }
 
     suspend fun updateBackgroundStepTracking(enabled: Boolean) =
         preferencesRepository.updateBackgroundStepTracking(enabled)
 
+    suspend fun getCaloriesForDate(dateIso: String): Int =
+        foodEntryDao.getCaloriesForDate(dateIso)
+
+    suspend fun getStepsCountForDate(dateIso: String): Int =
+        stepsDao.getStepsForDate(dateIso)?.steps ?: 0
+
     suspend fun addFoodEntry(entry: FoodEntryEntity): Long =
-        foodEntryDao.insert(entry)
+        foodEntryDao.insert(entry).also { onWidgetDataChanged?.invoke() }
 
-    suspend fun updateFoodEntry(entry: FoodEntryEntity) =
+    suspend fun updateFoodEntry(entry: FoodEntryEntity) {
         foodEntryDao.update(entry)
+        onWidgetDataChanged?.invoke()
+    }
 
-    suspend fun deleteFoodEntry(id: Long) =
+    suspend fun deleteFoodEntry(id: Long) {
         foodEntryDao.deleteById(id)
+        onWidgetDataChanged?.invoke()
+    }
 
     suspend fun addWeightEntry(dateIso: String, weightKg: Double, note: String = "") {
         weightEntryDao.insert(
@@ -233,6 +252,7 @@ class CalorieFitRepository(
                 )
             )
         }
+        onWidgetDataChanged?.invoke()
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean) =
@@ -265,5 +285,6 @@ class CalorieFitRepository(
         stepsDao.deleteAll()
         foodCatalogDao?.deleteCustomFoods()
         preferencesRepository.clearAll()
+        onWidgetDataChanged?.invoke()
     }
 }
