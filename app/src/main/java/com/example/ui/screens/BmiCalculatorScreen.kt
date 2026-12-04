@@ -70,14 +70,8 @@ import com.example.domain.model.WeightGoal
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.formatWeightDisplay
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.ErrorRedBg
-import com.example.ui.theme.GoalMaintainBlue
-import com.example.ui.theme.GoalMaintainSoft
-import com.example.ui.theme.SoftMint
-import com.example.ui.theme.WarningAmberBg
+import com.example.ui.theme.CalorieFitSemanticColors
+import com.example.ui.theme.CalorieFitTheme
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -95,6 +89,7 @@ fun BmiCalculatorScreen(
     ) -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val semantic = CalorieFitTheme.colors
 
     var unitSystem by remember(profile.unitSystem) { mutableStateOf(profile.unitSystem) }
     var ageText by remember(profile.age) { mutableStateOf(profile.age.toString()) }
@@ -265,7 +260,7 @@ fun BmiCalculatorScreen(
                                     onClick = { switchUnits(unit) },
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     border = BorderStroke(
                                         1.dp,
                                         if (selected) MaterialTheme.colorScheme.primary
@@ -280,7 +275,7 @@ fun BmiCalculatorScreen(
                                         Text(
                                             text = unit.label,
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = if (selected) MaterialTheme.colorScheme.primary
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -418,7 +413,7 @@ fun BmiCalculatorScreen(
 
                     is BmiCalculatorModule.BmiOutcome.Success -> {
                         val result = bmiOutcome.result
-                        val (badgeBg, badgeFg) = bmiColorsForStatus(result.statusGroup)
+                        val (badgeBg, badgeFg) = bmiColorsForStatus(result.statusGroup, semantic)
 
                         // Hero Result & WHO Spectrum Gauge Card
                         item {
@@ -448,7 +443,7 @@ fun BmiCalculatorScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
                                     ) {
                                         Text(
                                             text = result.ageGroup.label,
@@ -576,7 +571,7 @@ fun BmiCalculatorScreen(
                                     result.personalizedRecommendations.forEach { rec ->
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Column(
@@ -600,7 +595,7 @@ fun BmiCalculatorScreen(
                                                         Text(
                                                             text = rec.categoryTag,
                                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                            color = MaterialTheme.colorScheme.primary,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                         )
                                                     }
@@ -651,7 +646,7 @@ fun BmiCalculatorScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 result.whoReferenceBands.forEachIndexed { idx, band ->
                                     val (rowBg, rowFg) = if (band.isCurrent) {
-                                        bmiColorsForStatus(band.statusGroup)
+                                        bmiColorsForStatus(band.statusGroup, semantic)
                                     } else {
                                         Color.Transparent to MaterialTheme.colorScheme.onSurface
                                     }
@@ -728,7 +723,12 @@ private fun WhoBmiSpectrumGauge(
         animationSpec = spring(),
         label = "bmi_gauge_fraction"
     )
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val semantic = CalorieFitTheme.colors
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
+    val underColor = semantic.maintainBlueAccent
+    val normalColor = semantic.brandAccent
+    val overColor = semantic.carbsAccent
+    val obeseColor = semantic.errorAccent
 
     Column(modifier = modifier) {
         Canvas(
@@ -754,26 +754,26 @@ private fun WhoBmiSpectrumGauge(
 
             // Underweight band
             drawRoundRect(
-                color = GoalMaintainBlue,
+                color = underColor,
                 topLeft = Offset(0f, barTop),
                 size = Size(x185, barHeight),
                 cornerRadius = radius
             )
             // Normal band
             drawRect(
-                color = BrandGreen,
+                color = normalColor,
                 topLeft = Offset(x185, barTop),
                 size = Size(x250 - x185, barHeight)
             )
             // Overweight band
             drawRect(
-                color = CarbsAmber,
+                color = overColor,
                 topLeft = Offset(x250, barTop),
                 size = Size(x300 - x250, barHeight)
             )
             // Obese band
             drawRoundRect(
-                color = ErrorRed,
+                color = obeseColor,
                 topLeft = Offset(x300, barTop),
                 size = Size(size.width - x300, barHeight),
                 cornerRadius = radius
@@ -807,22 +807,22 @@ private fun WhoBmiSpectrumGauge(
             Text(
                 text = "< 18.5 Under",
                 style = MaterialTheme.typography.labelSmall,
-                color = GoalMaintainBlue
+                color = underColor
             )
             Text(
                 text = "18.5–24.9 Normal",
                 style = MaterialTheme.typography.labelSmall,
-                color = BrandGreen
+                color = normalColor
             )
             Text(
                 text = "25–29.9 Over",
                 style = MaterialTheme.typography.labelSmall,
-                color = CarbsAmber
+                color = overColor
             )
             Text(
                 text = "30+ Obese",
                 style = MaterialTheme.typography.labelSmall,
-                color = ErrorRed
+                color = obeseColor
             )
         }
     }
@@ -848,11 +848,14 @@ private fun BmiMetricCol(
     }
 }
 
-private fun bmiColorsForStatus(status: BmiCalculatorModule.BmiStatusGroup): Pair<Color, Color> = when (status) {
-    BmiCalculatorModule.BmiStatusGroup.UNDERWEIGHT -> GoalMaintainSoft to GoalMaintainBlue
-    BmiCalculatorModule.BmiStatusGroup.NORMAL -> SoftMint to BrandGreen
-    BmiCalculatorModule.BmiStatusGroup.OVERWEIGHT -> WarningAmberBg to Color(0xFF78350F)
-    BmiCalculatorModule.BmiStatusGroup.OBESE -> ErrorRedBg to ErrorRed
+private fun bmiColorsForStatus(
+    status: BmiCalculatorModule.BmiStatusGroup,
+    semantic: CalorieFitSemanticColors
+): Pair<Color, Color> = when (status) {
+    BmiCalculatorModule.BmiStatusGroup.UNDERWEIGHT -> semantic.maintainBlueBg to semantic.maintainBlueAccent
+    BmiCalculatorModule.BmiStatusGroup.NORMAL -> semantic.brandSoftBg to semantic.onBrandSoftBg
+    BmiCalculatorModule.BmiStatusGroup.OVERWEIGHT -> semantic.warningBg to semantic.onWarningBg
+    BmiCalculatorModule.BmiStatusGroup.OBESE -> semantic.errorBg to semantic.onErrorBg
 }
 
 private fun sanitizeBmiDecimal(input: String): String {

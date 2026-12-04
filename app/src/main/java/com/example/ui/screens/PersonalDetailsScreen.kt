@@ -56,11 +56,7 @@ import com.example.domain.model.UnitSystem
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.StepProgressHeader
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.ErrorRedBg
-import com.example.ui.theme.SoftMint
-import com.example.ui.theme.WarningAmberBg
+import com.example.ui.theme.CalorieFitTheme
 import com.example.ui.viewmodel.CalculatorDraftState
 import java.util.Locale
 
@@ -121,7 +117,7 @@ fun PersonalDetailsScreen(
             // Sex toggle pill
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -138,7 +134,7 @@ fun PersonalDetailsScreen(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant
+                                    else Color.Transparent
                                 )
                                 .clickable { onSexSelected(sex) }
                                 .testTag("sex_toggle_${sex.name.lowercase()}"),
@@ -166,7 +162,7 @@ fun PersonalDetailsScreen(
                         onClick = { onUnitSystemSelected(unit) },
                         shape = RoundedCornerShape(12.dp),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surface,
+                        else MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(
                             1.dp,
                             if (selected) MaterialTheme.colorScheme.primary
@@ -181,7 +177,7 @@ fun PersonalDetailsScreen(
                             Text(
                                 text = unit.label,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (selected) MaterialTheme.colorScheme.primary
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -308,13 +304,14 @@ fun PersonalDetailsScreen(
                     )
                 }
                 val category = whoPreview.bmiAssessment.category
+                val semantic = CalorieFitTheme.colors
                 val (badgeBg, badgeFg) = when (category) {
-                    WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL -> SoftMint to BrandGreen
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL -> semantic.brandSoftBg to semantic.onBrandSoftBg
                     WhoGuidelinesAnalyzer.WhoBmiCategory.UNDERWEIGHT,
-                    WhoGuidelinesAnalyzer.WhoBmiCategory.OVERWEIGHT -> WarningAmberBg to Color(0xFF78350F)
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.OVERWEIGHT -> semantic.warningBg to semantic.onWarningBg
                     WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_1,
                     WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_2,
-                    WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3 -> ErrorRedBg to ErrorRed
+                    WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3 -> semantic.errorBg to semantic.onErrorBg
                 }
                 val healthyRange = "${
                     String.format(
@@ -334,7 +331,7 @@ fun PersonalDetailsScreen(
 
                 CalorieFitCard(
                     onClick = onOpenBmiCalculator,
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     borderColor = badgeFg.copy(alpha = 0.35f),
                     modifier = Modifier.testTag("personal_who_bmi_card")
                 ) {
@@ -382,7 +379,7 @@ fun PersonalDetailsScreen(
             // Expandable Advanced Calculator Settings (Formulas + Body Fat)
             CalorieFitCard(
                 onClick = { showAdvanced = !showAdvanced },
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

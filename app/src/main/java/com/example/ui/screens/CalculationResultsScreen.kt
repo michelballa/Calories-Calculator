@@ -50,15 +50,7 @@ import com.example.ui.components.CalorieFitOutlinedButton
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.MacroDonutChart
 import com.example.ui.components.formatCalories
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.ErrorRedBg
-import com.example.ui.theme.FatGold
-import com.example.ui.theme.ProteinPurple
-import com.example.ui.theme.SoftMint
-import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberBg
+import com.example.ui.theme.CalorieFitTheme
 import java.util.Locale
 
 @Composable
@@ -69,6 +61,8 @@ fun CalculationResultsScreen(
     onSaveGoal: () -> Unit,
     onRecalculate: () -> Unit
 ) {
+    val semantic = CalorieFitTheme.colors
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -159,7 +153,7 @@ fun CalculationResultsScreen(
                         Text(
                             text = result.weightGoal.title,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
@@ -197,7 +191,7 @@ fun CalculationResultsScreen(
             if (result.safeguardApplied && result.safeguardReason != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = WarningAmberBg,
+                    color = semantic.warningBg,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -207,12 +201,12 @@ fun CalculationResultsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Shield,
                             contentDescription = null,
-                            tint = WarningAmber
+                            tint = semantic.warningAccent
                         )
                         Text(
                             text = result.safeguardReason,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF78350F)
+                            color = semantic.onWarningBg
                         )
                     }
                 }
@@ -241,19 +235,19 @@ fun CalculationResultsScreen(
                             label = "Protein",
                             grams = result.macroTargets.proteinGrams,
                             percent = result.macroTargets.proteinPercent,
-                            dotColor = ProteinPurple
+                            dotColor = semantic.proteinAccent
                         )
                         MacroTargetLegendRow(
                             label = "Carbs",
                             grams = result.macroTargets.carbsGrams,
                             percent = result.macroTargets.carbsPercent,
-                            dotColor = CarbsAmber
+                            dotColor = semantic.carbsAccent
                         )
                         MacroTargetLegendRow(
                             label = "Fat",
                             grams = result.macroTargets.fatGrams,
                             percent = result.macroTargets.fatPercent,
-                            dotColor = FatGold
+                            dotColor = semantic.fatAccent
                         )
                     }
                 }
@@ -278,12 +272,12 @@ fun CalculationResultsScreen(
                 )
             }
             val (bmiBadgeBg, bmiBadgeFg) = when (bmiAssessment.category) {
-                WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL -> SoftMint to BrandGreen
+                WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL -> semantic.brandSoftBg to semantic.onBrandSoftBg
                 WhoGuidelinesAnalyzer.WhoBmiCategory.UNDERWEIGHT,
-                WhoGuidelinesAnalyzer.WhoBmiCategory.OVERWEIGHT -> WarningAmberBg to Color(0xFF78350F)
+                WhoGuidelinesAnalyzer.WhoBmiCategory.OVERWEIGHT -> semantic.warningBg to semantic.onWarningBg
                 WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_1,
                 WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_2,
-                WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3 -> ErrorRedBg to ErrorRed
+                WhoGuidelinesAnalyzer.WhoBmiCategory.OBESITY_CLASS_3 -> semantic.errorBg to semantic.onErrorBg
             }
             val unitLabel = if (unitSystem == UnitSystem.METRIC) "kg" else "lb"
             val healthyMin = if (unitSystem == UnitSystem.METRIC) bmiAssessment.minHealthyWeightKg else CalorieCalculator.kgToLb(bmiAssessment.minHealthyWeightKg)
@@ -336,7 +330,7 @@ fun CalculationResultsScreen(
                     Text(
                         text = whoRecommendation.goalAlignmentNote,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = WarningAmber
+                        color = semantic.warningAccent
                     )
                 }
 
@@ -358,7 +352,7 @@ fun CalculationResultsScreen(
                         Icon(
                             imageVector = if (fatOk && proteinOk) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
                             contentDescription = null,
-                            tint = if (fatOk && proteinOk) BrandGreen else WarningAmber,
+                            tint = if (fatOk && proteinOk) semantic.brandAccent else semantic.warningAccent,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(

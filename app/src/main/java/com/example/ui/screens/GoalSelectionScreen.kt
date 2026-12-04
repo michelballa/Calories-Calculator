@@ -54,14 +54,7 @@ import com.example.domain.model.WeightGoal
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.StepProgressHeader
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.GoalGainCoral
-import com.example.ui.theme.GoalGainSoft
-import com.example.ui.theme.GoalMaintainBlue
-import com.example.ui.theme.GoalMaintainSoft
-import com.example.ui.theme.SoftMint
-import com.example.ui.theme.WarningAmberBg
+import com.example.ui.theme.CalorieFitTheme
 import com.example.ui.viewmodel.CalculatorDraftState
 
 @Composable
@@ -74,6 +67,7 @@ fun GoalSelectionScreen(
     onNext: () -> Unit
 ) {
     val weightUnit = if (draft.unitSystem == UnitSystem.METRIC) "kg" else "lb"
+    val semantic = CalorieFitTheme.colors
 
     Column(
         modifier = Modifier
@@ -132,8 +126,8 @@ fun GoalSelectionScreen(
                 val isNormal = whoRec.bmiAssessment.category == WhoGuidelinesAnalyzer.WhoBmiCategory.NORMAL
                 CalorieFitCard(
                     onClick = { onGoalSelected(whoRec.recommendedGoal) },
-                    containerColor = if (isNormal) SoftMint.copy(alpha = 0.7f) else WarningAmberBg.copy(alpha = 0.85f),
-                    borderColor = if (isNormal) BrandGreen.copy(alpha = 0.4f) else Color(0xFFD97706).copy(alpha = 0.45f),
+                    containerColor = if (isNormal) semantic.brandSoftBg else semantic.warningBg,
+                    borderColor = (if (isNormal) semantic.brandAccent else semantic.warningAccent).copy(alpha = 0.45f),
                     modifier = Modifier.testTag("goal_who_recommendation_card")
                 ) {
                     Row(
@@ -143,26 +137,26 @@ fun GoalSelectionScreen(
                         Icon(
                             imageVector = Icons.Rounded.HealthAndSafety,
                             contentDescription = null,
-                            tint = if (isNormal) BrandGreen else Color(0xFF78350F)
+                            tint = if (isNormal) semantic.onBrandSoftBg else semantic.onWarningBg
                         )
                         Text(
                             text = "WHO Suggested Goal: ${whoRec.recommendedGoal.title}",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (isNormal) BrandGreen else Color(0xFF78350F)
+                            color = if (isNormal) semantic.onBrandSoftBg else semantic.onWarningBg
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = whoRec.headline,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = if (isNormal) semantic.onBrandSoftBg else semantic.onWarningBg
                     )
                     if (whoRec.goalAlignmentNote != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = whoRec.goalAlignmentNote,
                             style = MaterialTheme.typography.bodySmall,
-                            color = ErrorRed
+                            color = semantic.errorAccent
                         )
                     }
                 }
@@ -171,15 +165,15 @@ fun GoalSelectionScreen(
             WeightGoal.entries.forEach { goal ->
                 val selected = draft.weightGoal == goal
                 val (icon, iconTint, iconBg) = when (goal) {
-                    WeightGoal.LOSE -> Triple(Icons.Rounded.ArrowDownward, BrandGreen, SoftMint)
-                    WeightGoal.MAINTAIN -> Triple(Icons.Rounded.DragHandle, GoalMaintainBlue, GoalMaintainSoft)
-                    WeightGoal.GAIN -> Triple(Icons.AutoMirrored.Rounded.TrendingUp, GoalGainCoral, GoalGainSoft)
+                    WeightGoal.LOSE -> Triple(Icons.Rounded.ArrowDownward, semantic.brandAccent, semantic.brandSoftBg)
+                    WeightGoal.MAINTAIN -> Triple(Icons.Rounded.DragHandle, semantic.maintainBlueAccent, semantic.maintainBlueBg)
+                    WeightGoal.GAIN -> Triple(Icons.AutoMirrored.Rounded.TrendingUp, semantic.gainCoralAccent, semantic.gainCoralBg)
                 }
 
                 CalorieFitCard(
                     onClick = { onGoalSelected(goal) },
-                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    else MaterialTheme.colorScheme.surface,
+                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainer,
                     borderColor = if (selected) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.testTag("goal_card_${goal.name.lowercase()}")
@@ -207,12 +201,14 @@ fun GoalSelectionScreen(
                             Text(
                                 text = goal.title,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = goal.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Icon(
@@ -245,7 +241,7 @@ fun GoalSelectionScreen(
                                 label = { Text("${pace.label} ($deltaLabel)") },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             )
                         }
@@ -288,14 +284,14 @@ fun GoalSelectionScreen(
                 if (bmiAssessment.isTargetBelowHealthyFloor) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = WarningAmberBg,
+                        color = semantic.warningBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "WHO guidance: This target weight corresponds to a BMI below 18.5 (Underweight). " +
                                 "Healthy adult BMI range is 18.5 – 24.9.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF78350F),
+                            color = semantic.onWarningBg,
                             modifier = Modifier.padding(12.dp)
                         )
                     }

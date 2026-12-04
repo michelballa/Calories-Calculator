@@ -115,6 +115,7 @@ fun CalorieFitNavGraph(
     val summaryFoodEntries by viewModel.summaryFoodEntries.collectAsStateWithLifecycle()
     val summaryTotals by viewModel.summaryTotals.collectAsStateWithLifecycle()
     val summaryStepBurn by viewModel.summaryStepBurn.collectAsStateWithLifecycle()
+    val foodPhotoState by viewModel.foodPhotoState.collectAsStateWithLifecycle()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -159,8 +160,8 @@ fun CalorieFitNavGraph(
             bottomBar = {
                 if (showMainNavBar && !useNavRail) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 2.dp
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        tonalElevation = 0.dp
                     ) {
                         mainTabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
@@ -175,7 +176,7 @@ fun CalorieFitNavGraph(
                                 },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
                                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -191,7 +192,7 @@ fun CalorieFitNavGraph(
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useNavRail) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ) {
                         mainTabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
@@ -206,9 +207,11 @@ fun CalorieFitNavGraph(
                                 },
                                 label = { Text(tab.label) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
                                 modifier = Modifier.testTag(tab.testTag)
                             )
@@ -380,6 +383,11 @@ fun CalorieFitNavGraph(
                                     catalogServingGrams = catalogServingGrams
                                 )
                             },
+                            photoAnalysisState = foodPhotoState,
+                            onAnalyzeFoodPhoto = viewModel::analyzeFoodPhoto,
+                            onPortionMultiplierChanged = viewModel::updateAnalyzedPortionMultiplier,
+                            onFoodPhotoError = viewModel::setFoodPhotoError,
+                            onClearFoodPhotoAnalysis = viewModel::clearFoodPhotoAnalysis,
                             contentPadding = innerPadding
                         )
                     }
@@ -419,6 +427,11 @@ fun CalorieFitNavGraph(
                                 )
                             },
                             onDeleteFood = viewModel::deleteFoodEntry,
+                            photoAnalysisState = foodPhotoState,
+                            onAnalyzeFoodPhoto = viewModel::analyzeFoodPhoto,
+                            onPortionMultiplierChanged = viewModel::updateAnalyzedPortionMultiplier,
+                            onFoodPhotoError = viewModel::setFoodPhotoError,
+                            onClearFoodPhotoAnalysis = viewModel::clearFoodPhotoAnalysis,
                             contentPadding = innerPadding
                         )
                     }

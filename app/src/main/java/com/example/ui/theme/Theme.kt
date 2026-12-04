@@ -7,11 +7,15 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.ThemeMode
 
-private val CalorieFitLightColorScheme = lightColorScheme(
+val CalorieFitLightColorScheme = lightColorScheme(
     primary = BrandGreen,
     onPrimary = Color.White,
     primaryContainer = SoftMint,
@@ -22,10 +26,19 @@ private val CalorieFitLightColorScheme = lightColorScheme(
     onSecondaryContainer = DarkText,
     tertiary = CarbsAmber,
     onTertiary = Color.White,
-    background = CleanWhite,
+    tertiaryContainer = CarbsAmberSoft,
+    onTertiaryContainer = WarningAmberOnBg,
+    background = LightBackground,
     onBackground = DarkText,
-    surface = CleanWhite,
+    surface = LightSurfaceContainer,
     onSurface = DarkText,
+    surfaceDim = LightSurfaceDim,
+    surfaceBright = LightSurfaceBright,
+    surfaceContainerLowest = LightSurfaceContainerLowest,
+    surfaceContainerLow = LightSurfaceContainerLow,
+    surfaceContainer = LightSurfaceContainer,
+    surfaceContainerHigh = LightSurfaceContainerHigh,
+    surfaceContainerHighest = LightSurfaceContainerHighest,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = MutedTextLight,
     outline = LightOutline,
@@ -36,30 +49,145 @@ private val CalorieFitLightColorScheme = lightColorScheme(
     onErrorContainer = ErrorRed
 )
 
-private val CalorieFitDarkColorScheme = darkColorScheme(
-    primary = BrandGreenLight,
-    onPrimary = Color.White,
-    primaryContainer = DarkSoftMint,
-    onPrimaryContainer = Color(0xFFA7F3C8),
-    secondary = BrandGreenBright,
-    onSecondary = Color(0xFF042412),
-    secondaryContainer = DarkSurfaceElevated,
-    onSecondaryContainer = LightText,
-    tertiary = CarbsAmber,
-    onTertiary = Color(0xFF281800),
+val CalorieFitDarkColorScheme = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
     background = DarkBackground,
     onBackground = LightText,
     surface = DarkSurface,
     onSurface = LightText,
-    surfaceVariant = DarkSurfaceElevated,
+    surfaceDim = DarkSurfaceDim,
+    surfaceBright = DarkSurfaceBright,
+    surfaceContainerLowest = DarkSurfaceContainerLowest,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    surfaceContainerHighest = DarkSurfaceContainerHighest,
+    surfaceVariant = DarkSurfaceContainerHighest,
     onSurfaceVariant = MutedTextDark,
     outline = DarkOutline,
-    outlineVariant = Color(0xFF214A34),
-    error = Color(0xFFF87171),
+    outlineVariant = DarkOutlineVariant,
+    error = ErrorRedDark,
     onError = Color(0xFF450A0A),
-    errorContainer = Color(0xFF3F1515),
-    onErrorContainer = Color(0xFFFECACA)
+    errorContainer = ErrorRedBgDark,
+    onErrorContainer = ErrorRedOnBgDark
 )
+
+@Immutable
+data class CalorieFitSemanticColors(
+    val isDark: Boolean,
+    val brandAccent: Color,
+    val brandAccentBright: Color,
+    val brandSoftBg: Color,
+    val onBrandSoftBg: Color,
+    val proteinAccent: Color,
+    val proteinSoftBg: Color,
+    val carbsAccent: Color,
+    val carbsSoftBg: Color,
+    val fatAccent: Color,
+    val fatSoftBg: Color,
+    val warningAccent: Color,
+    val warningBg: Color,
+    val onWarningBg: Color,
+    val errorAccent: Color,
+    val errorBg: Color,
+    val onErrorBg: Color,
+    val maintainBlueAccent: Color,
+    val maintainBlueBg: Color,
+    val gainCoralAccent: Color,
+    val gainCoralBg: Color,
+    val breakfastTint: Color,
+    val breakfastBg: Color,
+    val lunchTint: Color,
+    val lunchBg: Color,
+    val dinnerTint: Color,
+    val dinnerBg: Color,
+    val snacksTint: Color,
+    val snacksBg: Color
+)
+
+private val LightSemanticColors = CalorieFitSemanticColors(
+    isDark = false,
+    brandAccent = BrandGreen,
+    brandAccentBright = BrandGreenBright,
+    brandSoftBg = SoftMint,
+    onBrandSoftBg = BrandGreenDark,
+    proteinAccent = ProteinPurple,
+    proteinSoftBg = ProteinPurpleSoft,
+    carbsAccent = CarbsAmber,
+    carbsSoftBg = CarbsAmberSoft,
+    fatAccent = FatGold,
+    fatSoftBg = FatGoldSoft,
+    warningAccent = WarningAmber,
+    warningBg = WarningAmberBg,
+    onWarningBg = WarningAmberOnBg,
+    errorAccent = ErrorRed,
+    errorBg = ErrorRedBg,
+    onErrorBg = ErrorRed,
+    maintainBlueAccent = GoalMaintainBlue,
+    maintainBlueBg = GoalMaintainSoft,
+    gainCoralAccent = GoalGainCoral,
+    gainCoralBg = GoalGainSoft,
+    breakfastTint = Color(0xFFC2410C),
+    breakfastBg = Color(0xFFFFEDD5),
+    lunchTint = Color(0xFFB45309),
+    lunchBg = Color(0xFFFEF3C7),
+    dinnerTint = Color(0xFF4F46E5),
+    dinnerBg = Color(0xFFE0E7FF),
+    snacksTint = Color(0xFFDC2626),
+    snacksBg = Color(0xFFFEE2E2)
+)
+
+private val DarkSemanticColors = CalorieFitSemanticColors(
+    isDark = true,
+    brandAccent = DarkPrimary,
+    brandAccentBright = DarkSecondary,
+    brandSoftBg = DarkPrimaryContainer,
+    onBrandSoftBg = DarkOnPrimaryContainer,
+    proteinAccent = ProteinPurpleDark,
+    proteinSoftBg = ProteinPurpleSoftDark,
+    carbsAccent = CarbsAmberDark,
+    carbsSoftBg = CarbsAmberSoftDark,
+    fatAccent = FatGoldDark,
+    fatSoftBg = FatGoldSoftDark,
+    warningAccent = WarningAmberDark,
+    warningBg = WarningAmberBgDark,
+    onWarningBg = WarningAmberOnBgDark,
+    errorAccent = ErrorRedDark,
+    errorBg = ErrorRedBgDark,
+    onErrorBg = ErrorRedOnBgDark,
+    maintainBlueAccent = GoalMaintainBlueDark,
+    maintainBlueBg = GoalMaintainSoftDark,
+    gainCoralAccent = GoalGainCoralDark,
+    gainCoralBg = GoalGainSoftDark,
+    breakfastTint = Color(0xFFFDBA74),
+    breakfastBg = Color(0xFF3E2210),
+    lunchTint = Color(0xFFFCD34D),
+    lunchBg = Color(0xFF3B2A0A),
+    dinnerTint = Color(0xFFA5B4FC),
+    dinnerBg = Color(0xFF1E2448),
+    snacksTint = Color(0xFFFCA5A5),
+    snacksBg = Color(0xFF421A1D)
+)
+
+private val LocalCalorieFitColors = staticCompositionLocalOf { LightSemanticColors }
+
+object CalorieFitTheme {
+    val colors: CalorieFitSemanticColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalCalorieFitColors.current
+}
 
 val CalorieFitShapes = Shapes(
     small = RoundedCornerShape(10.dp),
@@ -80,11 +208,14 @@ fun CalorieFitTheme(
     }
 
     val colorScheme = if (useDark) CalorieFitDarkColorScheme else CalorieFitLightColorScheme
+    val semanticColors = if (useDark) DarkSemanticColors else LightSemanticColors
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = CalorieFitTypography,
-        shapes = CalorieFitShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalCalorieFitColors provides semanticColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = CalorieFitTypography,
+            shapes = CalorieFitShapes,
+            content = content
+        )
+    }
 }

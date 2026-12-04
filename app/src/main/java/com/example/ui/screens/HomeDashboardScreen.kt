@@ -1,12 +1,8 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,10 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ButtonDefaults
@@ -41,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,18 +59,13 @@ import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitLogo
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.CircularCalorieRing
-import com.example.ui.components.FloatingEnergyOrbsCanvas
+import com.example.ui.components.FoodPhotoScannerSheet
 import com.example.ui.components.MacroProgressBarRow
+import com.example.ui.components.ScannerAutoTrigger
 import com.example.ui.components.StepsCounterCard
 import com.example.ui.components.formatCalories
-import kotlinx.coroutines.launch
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.CarbsAmberSoft
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.FatGold
-import com.example.ui.theme.ProteinPurple
-import com.example.ui.theme.SoftMint
+import com.example.ui.theme.CalorieFitTheme
+import com.example.ui.viewmodel.FoodPhotoAnalysisUiState
 import com.example.util.DateUtils
 import kotlin.math.abs
 
@@ -110,11 +100,17 @@ fun HomeDashboardScreen(
         saveToCatalog: Boolean,
         catalogServingGrams: Double
     ) -> Unit,
+    photoAnalysisState: FoodPhotoAnalysisUiState = FoodPhotoAnalysisUiState.Idle,
+    onAnalyzeFoodPhoto: (Bitmap) -> Unit = {},
+    onPortionMultiplierChanged: (Double) -> Unit = {},
+    onFoodPhotoError: (Bitmap?, String) -> Unit = { _, _ -> },
+    onClearFoodPhotoAnalysis: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-    var showQuickAddSheet by remember { mutableStateOf(false) }
-    var quickAddInVoiceMode by remember { mutableStateOf(false) }
+    var showScannerSheet by remember { mutableStateOf(false) }
+    var scannerAutoTrigger by remember { mutableStateOf(ScannerAutoTrigger.NONE) }
     var quickAddMealType by remember { mutableStateOf(MealType.BREAKFAST) }
+    val semantic = CalorieFitTheme.colors
 
     val targetCalories = profile.savedCalorieTarget
     val macroTargets = remember(targetCalories, profile.macroDistribution) {
@@ -186,8 +182,8 @@ fun HomeDashboardScreen(
             if (!profile.hasConfiguredGoal || targetCalories <= 0) {
                 item {
                     CalorieFitCard(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                         onClick = onOpenCalculator
                     ) {
                         Row(
@@ -212,12 +208,12 @@ fun HomeDashboardScreen(
                                 Text(
                                     text = "Set Your Calorie Goal",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onBackground
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
                                     text = "Calculate personalized daily calorie and macro targets.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                 )
                             }
                             Icon(
@@ -232,42 +228,16 @@ fun HomeDashboardScreen(
 
             // Calorie Ring Card
             item {
-                val isOver = targetCalories > 0 && remaining < 0
-                val orbBurstAnim = remember { Animatable(0f) }
-                val orbScope = rememberCoroutineScope()
                 CalorieFitCard {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(228.dp)
-                                .testTag("home_moving_orbs_canvas")
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    orbScope.launch {
-                                        orbBurstAnim.snapTo(0f)
-                                        orbBurstAnim.animateTo(
-                                            targetValue = 1f,
-                                            animationSpec = tween(durationMillis = 680, easing = LinearEasing)
-                                        )
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            FloatingEnergyOrbsCanvas(
-                                isOverTarget = isOver,
-                                burstTriggerFraction = orbBurstAnim.value
-                            )
-                            CircularCalorieRing(
-                                consumed = todayTotals.calories,
-                                target = targetCalories
-                            )
-                        }
+                        CircularCalorieRing(
+                            consumed = todayTotals.calories,
+                            target = targetCalories,
+                            modifier = Modifier.testTag("home_calorie_ring")
+                        )
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -275,16 +245,16 @@ fun HomeDashboardScreen(
                         ) {
                             CalorieStatBadge(
                                 icon = Icons.Rounded.Restaurant,
-                                iconTint = BrandGreen,
-                                iconBg = SoftMint,
+                                iconTint = semantic.brandAccent,
+                                iconBg = semantic.brandSoftBg,
                                 label = "Consumed",
                                 value = "${formatCalories(todayTotals.calories)} kcal"
                             )
                             val isOver = targetCalories > 0 && remaining < 0
                             CalorieStatBadge(
                                 icon = Icons.Rounded.WbSunny,
-                                iconTint = if (isOver) ErrorRed else CarbsAmber,
-                                iconBg = CarbsAmberSoft,
+                                iconTint = if (isOver) semantic.errorAccent else semantic.carbsAccent,
+                                iconBg = if (isOver) semantic.errorBg else semantic.carbsSoftBg,
                                 label = if (isOver) "Over Target" else "Remaining",
                                 value = if (targetCalories > 0) {
                                     "${formatCalories(abs(remaining))} kcal"
@@ -305,19 +275,19 @@ fun HomeDashboardScreen(
                             label = "Protein",
                             consumedGrams = todayTotals.proteinGrams,
                             targetGrams = macroTargets.proteinGrams,
-                            color = ProteinPurple
+                            color = semantic.proteinAccent
                         )
                         MacroProgressBarRow(
                             label = "Carbs",
                             consumedGrams = todayTotals.carbsGrams,
                             targetGrams = macroTargets.carbsGrams,
-                            color = CarbsAmber
+                            color = semantic.carbsAccent
                         )
                         MacroProgressBarRow(
                             label = "Fat",
                             consumedGrams = todayTotals.fatGrams,
                             targetGrams = macroTargets.fatGrams,
-                            color = FatGold
+                            color = semantic.fatAccent
                         )
                     }
                 }
@@ -340,17 +310,17 @@ fun HomeDashboardScreen(
                 )
             }
 
-            // Prominent Voice Meal Entry Hero Card
+            // Prominent Food Photo Calorie Scanner Hero Card
             item {
                 CalorieFitCard(
                     onClick = {
                         quickAddMealType = MealType.BREAKFAST
-                        quickAddInVoiceMode = true
-                        showQuickAddSheet = true
+                        scannerAutoTrigger = ScannerAutoTrigger.NONE
+                        showScannerSheet = true
                     },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                     borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                    modifier = Modifier.testTag("home_voice_hero_card")
+                    modifier = Modifier.testTag("home_scan_hero_card")
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -365,22 +335,22 @@ fun HomeDashboardScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Mic,
-                                contentDescription = "Voice Meal Log",
+                                imageVector = Icons.Rounded.CameraAlt,
+                                contentDescription = "Scan Food Photo",
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Log Meal by Voice",
+                                text = "Scan Food Photo",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onBackground
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "Say \"Breakfast 2 boiled eggs\" — calories auto-calculate",
+                                text = "Take a picture of your food — calories & macros auto-calculate",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                             )
                         }
                         Surface(
@@ -388,7 +358,7 @@ fun HomeDashboardScreen(
                             color = MaterialTheme.colorScheme.primary
                         ) {
                             Text(
-                                text = "Speak",
+                                text = "Snap",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -398,7 +368,7 @@ fun HomeDashboardScreen(
                 }
             }
 
-            // Primary Add Food + Prominent Voice Log CTA Row
+            // Primary Scan Food + Pick Photo CTA Row
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -406,44 +376,44 @@ fun HomeDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CalorieFitPrimaryButton(
-                        text = "Add Food",
+                        text = "Scan Food",
                         onClick = {
                             quickAddMealType = MealType.BREAKFAST
-                            quickAddInVoiceMode = false
-                            showQuickAddSheet = true
+                            scannerAutoTrigger = ScannerAutoTrigger.NONE
+                            showScannerSheet = true
                         },
                         leadingIcon = {
-                            Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
+                            Icon(imageVector = Icons.Rounded.CameraAlt, contentDescription = null)
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("home_add_food_button")
+                            .testTag("home_scan_food_button")
                     )
                     OutlinedButton(
                         onClick = {
                             quickAddMealType = MealType.BREAKFAST
-                            quickAddInVoiceMode = true
-                            showQuickAddSheet = true
+                            scannerAutoTrigger = ScannerAutoTrigger.PICK_PHOTO
+                            showScannerSheet = true
                         },
                         shape = RoundedCornerShape(26.dp),
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            contentColor = MaterialTheme.colorScheme.primary
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
                         modifier = Modifier
                             .weight(1f)
                             .height(54.dp)
-                            .testTag("home_voice_add_button")
+                            .testTag("home_pick_photo_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Mic,
+                            imageVector = Icons.Rounded.PhotoLibrary,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
-                            text = "Voice Log",
+                            text = "Pick Photo",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -452,20 +422,24 @@ fun HomeDashboardScreen(
         }
     }
 
-    if (showQuickAddSheet) {
-        AddEditFoodBottomSheet(
+    if (showScannerSheet) {
+        FoodPhotoScannerSheet(
             initialMealType = quickAddMealType,
             editingEntry = null,
-            recentFoods = recentFoods,
-            foodSearchQuery = foodSearchQuery,
-            foodCatalogResults = foodCatalogResults,
-            onFoodSearchQueryChanged = onFoodSearchQueryChanged,
-            startInVoiceMode = quickAddInVoiceMode,
+            todayConsumedCalories = todayTotals.calories,
+            calorieTarget = targetCalories,
+            photoAnalysisState = photoAnalysisState,
+            autoTrigger = scannerAutoTrigger,
+            onAnalyzePhoto = onAnalyzeFoodPhoto,
+            onPortionMultiplierChanged = onPortionMultiplierChanged,
+            onPhotoError = onFoodPhotoError,
+            onClearAnalysis = onClearFoodPhotoAnalysis,
             onDismiss = {
-                showQuickAddSheet = false
-                quickAddInVoiceMode = false
+                showScannerSheet = false
+                scannerAutoTrigger = ScannerAutoTrigger.NONE
+                onClearFoodPhotoAnalysis()
             },
-            onSave = { mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
+            onSave = { mealType, name, serving, calories, protein, carbs, fat ->
                 onQuickSaveFood(
                     mealType,
                     name,
@@ -474,13 +448,13 @@ fun HomeDashboardScreen(
                     protein,
                     carbs,
                     fat,
-                    saveToCatalog,
-                    catalogServingGrams
+                    false,
+                    100.0
                 )
-                showQuickAddSheet = false
-                quickAddInVoiceMode = false
-            },
-            onDelete = null
+                showScannerSheet = false
+                scannerAutoTrigger = ScannerAutoTrigger.NONE
+                onClearFoodPhotoAnalysis()
+            }
         )
     }
 }

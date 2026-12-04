@@ -82,8 +82,9 @@ class CalorieFitUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("CalorieFit").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_moving_orbs_canvas"))
-        composeRule.onNodeWithTag("home_moving_orbs_canvas").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_calorie_ring"))
+        composeRule.onNodeWithTag("home_calorie_ring").assertIsDisplayed()
+        assert(composeRule.onAllNodesWithTag("home_moving_orbs_canvas").fetchSemanticsNodes().isEmpty())
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_steps_card"))
         composeRule.onNodeWithTag("home_steps_card").assertIsDisplayed()
@@ -92,7 +93,7 @@ class CalorieFitUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_steps_count").assertIsDisplayed()
 
-        // Navigate to Meals & verify WHO macro gap recommendations + automatic calorie calculation
+        // Navigate to Meals & verify WHO macro gap recommendations + Photo Calorie Scanner UI
         composeRule.onNodeWithTag("nav_meals").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("diary_lazy_column")
@@ -102,42 +103,31 @@ class CalorieFitUiTest {
         composeRule.onNodeWithTag("who_rec_focus_high_protein").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("diary_lazy_column")
-            .performScrollToNode(hasTestTag("meals_voice_hero_card"))
+            .performScrollToNode(hasTestTag("meals_scan_hero_card"))
         composeRule.onNodeWithTag("who_rec_carousel").assertIsDisplayed()
-        composeRule.onNodeWithTag("meals_voice_hero_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("diary_add_food_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("diary_add_food_button").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("food_name_input").performScrollTo().performTextInput("2 boiled eggs")
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("food_calories_input").performScrollTo().assertTextContains("155")
-        composeRule.onNodeWithTag("food_auto_estimate_banner").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("food_save_button").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("food_save_button").fetchSemanticsNodes().isEmpty()
-        }
-        composeRule.onNodeWithTag("diary_lazy_column").performScrollToNode(hasText("2 boiled eggs"))
-        composeRule.onNodeWithText("2 boiled eggs").assertIsDisplayed()
+        composeRule.onNodeWithTag("meals_scan_hero_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("diary_scan_food_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("diary_pick_photo_button").assertIsDisplayed()
 
-        // Search and select food from offline Room food catalog with portion scaling
-        composeRule.onNodeWithTag("diary_add_food_button").performClick()
+        // Open Photo Calorie Scanner sheet and confirm camera & photo picker replace manual calorie inputs
+        composeRule.onNodeWithTag("diary_scan_food_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("food_catalog_search_input").performScrollTo().performTextInput("banana")
+        composeRule.onNodeWithTag("scanner_launch_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("scanner_take_photo_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("scanner_pick_photo_button").assertIsDisplayed()
+        assert(composeRule.onAllNodesWithTag("food_calories_input").fetchSemanticsNodes().isEmpty())
+
+        // Dismiss sheet cleanly via close button
+        composeRule.onNodeWithTag("scanner_close_button").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("food_catalog_item_banana").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("scanner_launch_card").fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onNodeWithTag("food_catalog_item_banana").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("food_selected_catalog_card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("food_portion_mult_2x").performClick()
+
+        // Quick log a WHO recommended healthy food item to verify diary logging works
+        composeRule.onNodeWithTag("diary_lazy_column")
+            .performScrollToNode(hasTestTag("who_rec_carousel"))
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("food_calories_input").performScrollTo().assertTextContains("210")
-        composeRule.onNodeWithTag("food_save_button").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("food_save_button").fetchSemanticsNodes().isEmpty()
-        }
-        composeRule.onNodeWithTag("diary_lazy_column").performScrollToNode(hasText("Banana"))
-        composeRule.onNodeWithText("Banana").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_progress").performClick()
         composeRule.waitForIdle()

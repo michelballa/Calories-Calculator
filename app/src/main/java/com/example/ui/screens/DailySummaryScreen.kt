@@ -69,16 +69,7 @@ import com.example.ui.components.CircularStepsRing
 import com.example.ui.components.MacroProgressBarRow
 import com.example.ui.components.formatCalories
 import com.example.ui.components.formatStepDistance
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.CarbsAmberSoft
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.ErrorRedBg
-import com.example.ui.theme.FatGold
-import com.example.ui.theme.ProteinPurple
-import com.example.ui.theme.SoftMint
-import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberBg
+import com.example.ui.theme.CalorieFitTheme
 import com.example.util.DateUtils
 import java.util.Locale
 import kotlin.math.abs
@@ -108,6 +99,7 @@ fun DailySummaryScreen(
     onSelectDate: (String) -> Unit,
     onOpenDiaryForDate: (String) -> Unit
 ) {
+    val semantic = CalorieFitTheme.colors
     val todayIso = DateUtils.todayIso()
     val isToday = selectedDateIso == todayIso
     val targetCalories = profile.savedCalorieTarget
@@ -216,12 +208,12 @@ fun DailySummaryScreen(
             }
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Text(
                     text = DateUtils.formatDiaryHeader(selectedDateIso),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
@@ -285,12 +277,12 @@ fun DailySummaryScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
                                 text = "WHO Energy Balance: Intake − Active Burn",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -325,8 +317,8 @@ fun DailySummaryScreen(
                         ) {
                             SummaryEquationColumn(
                                 icon = Icons.Rounded.Restaurant,
-                                iconTint = BrandGreen,
-                                iconBg = SoftMint,
+                                iconTint = semantic.brandAccent,
+                                iconBg = semantic.brandSoftBg,
                                 label = "Intake",
                                 value = "${formatCalories(consumedCalories)} kcal",
                                 subValue = formatMegajoules(energyBalance.consumedMegajoules),
@@ -338,12 +330,12 @@ fun DailySummaryScreen(
                             )
                             SummaryEquationColumn(
                                 icon = Icons.Rounded.LocalFireDepartment,
-                                iconTint = CarbsAmber,
-                                iconBg = CarbsAmberSoft,
+                                iconTint = semantic.carbsAccent,
+                                iconBg = semantic.carbsSoftBg,
                                 label = "Active Burn",
                                 value = "−${formatCalories(burnedCalories)} kcal",
                                 subValue = "−${formatMegajoules(energyBalance.activeBurnMegajoules)}",
-                                valueColor = CarbsAmber
+                                valueColor = semantic.carbsAccent
                             )
                             VerticalDivider(
                                 modifier = Modifier.height(50.dp),
@@ -352,21 +344,21 @@ fun DailySummaryScreen(
                             SummaryEquationColumn(
                                 icon = Icons.Rounded.Balance,
                                 iconTint = when {
-                                    isOverTarget -> ErrorRed
-                                    isSevereDeficit -> WarningAmber
-                                    else -> BrandGreen
+                                    isOverTarget -> semantic.errorAccent
+                                    isSevereDeficit -> semantic.warningAccent
+                                    else -> semantic.brandAccent
                                 },
                                 iconBg = when {
-                                    isOverTarget -> ErrorRedBg
-                                    isSevereDeficit -> WarningAmberBg
-                                    else -> SoftMint
+                                    isOverTarget -> semantic.errorBg
+                                    isSevereDeficit -> semantic.warningBg
+                                    else -> semantic.brandSoftBg
                                 },
                                 label = "Net Balance",
                                 value = "${formatCalories(netCalories)} kcal",
                                 subValue = formatMegajoules(energyBalance.netMegajoules),
                                 valueColor = when {
-                                    isOverTarget -> ErrorRed
-                                    isSevereDeficit -> WarningAmber
+                                    isOverTarget -> semantic.errorAccent
+                                    isSevereDeficit -> semantic.warningAccent
                                     else -> MaterialTheme.colorScheme.primary
                                 }
                             )
@@ -383,23 +375,23 @@ fun DailySummaryScreen(
                                     .height(10.dp)
                                     .clip(RoundedCornerShape(5.dp)),
                                 color = when {
-                                    isOverTarget -> ErrorRed
-                                    isSevereDeficit -> WarningAmber
+                                    isOverTarget -> semantic.errorAccent
+                                    isSevereDeficit -> semantic.warningAccent
                                     else -> MaterialTheme.colorScheme.primary
                                 },
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 strokeCap = StrokeCap.Round
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             val bannerBg = when {
-                                isOverTarget -> ErrorRedBg
-                                isSevereDeficit -> WarningAmberBg
-                                else -> SoftMint
+                                isOverTarget -> semantic.errorBg
+                                isSevereDeficit -> semantic.warningBg
+                                else -> semantic.brandSoftBg
                             }
                             val bannerFg = when {
-                                isOverTarget -> ErrorRed
-                                isSevereDeficit -> Color(0xFF78350F)
-                                else -> BrandGreen
+                                isOverTarget -> semantic.onErrorBg
+                                isSevereDeficit -> semantic.onWarningBg
+                                else -> semantic.onBrandSoftBg
                             }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -453,7 +445,7 @@ fun DailySummaryScreen(
                         } else {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("daily_summary_who_balance_banner")
@@ -486,13 +478,13 @@ fun DailySummaryScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(SoftMint),
+                                    .background(semantic.brandSoftBg),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
                                     contentDescription = null,
-                                    tint = BrandGreen,
+                                    tint = semantic.brandAccent,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -602,19 +594,19 @@ fun DailySummaryScreen(
                             label = "Protein",
                             consumedGrams = totals.proteinGrams,
                             targetGrams = macroTargets.proteinGrams,
-                            color = ProteinPurple
+                            color = semantic.proteinAccent
                         )
                         MacroProgressBarRow(
                             label = "Carbs",
                             consumedGrams = totals.carbsGrams,
                             targetGrams = macroTargets.carbsGrams,
-                            color = CarbsAmber
+                            color = semantic.carbsAccent
                         )
                         MacroProgressBarRow(
                             label = "Fat",
                             consumedGrams = totals.fatGrams,
                             targetGrams = macroTargets.fatGrams,
-                            color = FatGold
+                            color = semantic.fatAccent
                         )
                     }
 
@@ -747,13 +739,13 @@ fun DailySummaryScreen(
                                 Text(
                                     text = "${formatCalories(row.net)} kcal",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (over) ErrorRed else MaterialTheme.colorScheme.primary
+                                    color = if (over) semantic.errorAccent else MaterialTheme.colorScheme.primary
                                 )
                                 if (targetCalories > 0) {
                                     Text(
                                         text = if (over) "Over target" else "On track",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (over) ErrorRed else BrandGreen
+                                        color = if (over) semantic.errorAccent else semantic.brandAccent
                                     )
                                 }
                             }
@@ -822,6 +814,8 @@ private fun WhoGuidelineStatusRow(
     valueText: String,
     compliant: Boolean
 ) {
+    val semantic = CalorieFitTheme.colors
+    val statusColor = if (compliant) semantic.brandAccent else semantic.warningAccent
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -835,7 +829,7 @@ private fun WhoGuidelineStatusRow(
             Icon(
                 imageVector = if (compliant) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
                 contentDescription = null,
-                tint = if (compliant) BrandGreen else WarningAmber,
+                tint = statusColor,
                 modifier = Modifier.size(16.dp)
             )
             Text(
@@ -847,7 +841,7 @@ private fun WhoGuidelineStatusRow(
         Text(
             text = valueText,
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-            color = if (compliant) BrandGreen else WarningAmber
+            color = statusColor
         )
     }
 }

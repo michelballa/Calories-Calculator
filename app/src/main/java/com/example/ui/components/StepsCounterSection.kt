@@ -61,10 +61,7 @@ import com.example.domain.model.UserProfile
 import com.example.domain.model.WalkingPace
 import com.example.sensors.StepCounterManager
 import com.example.sensors.StepCounterService
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.CarbsAmberSoft
-import com.example.ui.theme.SoftMint
+import com.example.ui.theme.CalorieFitTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -114,6 +111,7 @@ fun StepsCounterCard(
         }
     }
 
+    val semanticColors = CalorieFitTheme.colors
     val distanceText = formatStepDistance(stepBurn, profile.unitSystem)
 
     CalorieFitCard(modifier = modifier.testTag("home_steps_card")) {
@@ -130,13 +128,13 @@ fun StepsCounterCard(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(SoftMint),
+                        .background(semanticColors.brandSoftBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
                         contentDescription = null,
-                        tint = BrandGreen,
+                        tint = semanticColors.brandAccent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -153,7 +151,7 @@ fun StepsCounterCard(
                         if (liveCadenceSpm > 0) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = BrandGreen
+                                color = MaterialTheme.colorScheme.primary
                             ) {
                                 Text(
                                     text = "LIVE · $liveCadenceSpm spm",
@@ -186,13 +184,13 @@ fun StepsCounterCard(
                     Icon(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = "Log or edit steps",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = "Log Steps",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }
@@ -230,23 +228,23 @@ fun StepsCounterCard(
         ) {
             StepMetricTile(
                 icon = Icons.Rounded.LocalFireDepartment,
-                iconTint = CarbsAmber,
-                iconBg = CarbsAmberSoft,
+                iconTint = semanticColors.carbsAccent,
+                iconBg = semanticColors.carbsSoftBg,
                 label = "Active Burn",
                 value = "${formatCalories(stepBurn.netActiveCalories)} kcal",
                 modifier = Modifier.weight(1f)
             )
             StepMetricTile(
                 icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                iconTint = BrandGreen,
-                iconBg = SoftMint,
+                iconTint = semanticColors.brandAccent,
+                iconBg = semanticColors.brandSoftBg,
                 label = "Gross Burn",
                 value = "${formatCalories(stepBurn.grossCalories)} kcal",
                 modifier = Modifier.weight(1f)
             )
             StepMetricTile(
                 icon = Icons.Rounded.Sensors,
-                iconTint = MaterialTheme.colorScheme.primary,
+                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                 iconBg = MaterialTheme.colorScheme.primaryContainer,
                 label = "Distance",
                 value = "$distanceText · ${stepBurn.durationMinutes.roundToInt()}m",
@@ -259,7 +257,7 @@ fun StepsCounterCard(
         if (stepCounterManager.isSensorAvailable && !hasBgPermission && stepCounterManager.requiresBackgroundActivityPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -272,7 +270,7 @@ fun StepsCounterCard(
                     Text(
                         text = permissionMessage ?: "Allow physical activity to auto-count steps even when minimized.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
@@ -287,14 +285,14 @@ fun StepsCounterCard(
                         },
                         modifier = Modifier.testTag("home_enable_step_sensor_button")
                     ) {
-                        Text("Enable")
+                        Text("Enable", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
         } else if (stepCounterManager.isSensorAvailable && !profile.backgroundStepTrackingEnabled) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -505,7 +503,7 @@ private fun LogStepsDialog(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -515,12 +513,12 @@ private fun LogStepsDialog(
                         Text(
                             text = "Active Burn: ${formatCalories(preview.netActiveCalories)} kcal · Gross: ${formatCalories(preview.grossCalories)} kcal",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
                             text = "Distance: ${formatStepDistance(preview, profile.unitSystem)} (~${preview.durationMinutes.roundToInt()} min)",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
                             text = "ACSM formula: ((MET − 1) × 3.5 × kg / 200) × min · Stride = $strideRatio × height",

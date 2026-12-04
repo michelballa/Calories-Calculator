@@ -29,8 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.CalorieFitLogo
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.SoftMint
+import com.example.ui.theme.CalorieFitTheme
 import kotlinx.coroutines.delay
 
 @Composable
@@ -56,10 +55,15 @@ fun SplashScreen(
         }
     }
 
+    val isDark = CalorieFitTheme.colors.isDark
     val bgColor = MaterialTheme.colorScheme.background
-    val mintTop = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    val wavePrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-    val waveSecondary = BrandGreen.copy(alpha = 0.14f)
+    val mintTop = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.45f)
+    val wavePrimary = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+    }
+    val waveSecondary = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.14f)
 
     Box(
         modifier = Modifier

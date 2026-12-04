@@ -3,6 +3,7 @@ package com.example.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.currentState
+import androidx.glance.material3.ColorProviders
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -45,6 +47,8 @@ import androidx.glance.text.TextStyle
 import com.example.MainActivity
 import com.example.ui.components.formatCalories
 import com.example.ui.navigation.Routes
+import com.example.ui.theme.CalorieFitDarkColorScheme
+import com.example.ui.theme.CalorieFitLightColorScheme
 
 class CalorieFitGlanceWidget : GlanceAppWidget() {
 
@@ -54,29 +58,43 @@ class CalorieFitGlanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = CalorieFitWidgetSnapshotLoader.loadCurrent(context)
+        val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
 
-        val calorieRingColor = if (snapshot.isOverCalorieTarget) {
-            android.graphics.Color.parseColor("#EF4444")
-        } else {
-            android.graphics.Color.parseColor("#10B981")
+        val calorieRingColor = when {
+            snapshot.isOverCalorieTarget && isNight -> android.graphics.Color.parseColor("#F87171")
+            snapshot.isOverCalorieTarget -> android.graphics.Color.parseColor("#DC2626")
+            isNight -> android.graphics.Color.parseColor("#34D387")
+            else -> android.graphics.Color.parseColor("#087D43")
         }
         val calorieCenterLabel = if (snapshot.calorieTarget > 0) {
             WidgetRingBitmapRenderer.formatPercentLabel(snapshot.calorieProgressFraction)
         } else {
             "--"
         }
+        val ringTrackColor = if (isNight) {
+            android.graphics.Color.argb(95, 169, 192, 179)
+        } else {
+            android.graphics.Color.argb(56, 120, 130, 140)
+        }
         val calorieRingBitmap = WidgetRingBitmapRenderer.renderRingBitmap(
             progressFraction = snapshot.calorieProgressFraction,
             centerLabel = calorieCenterLabel,
-            progressColorInt = calorieRingColor
+            progressColorInt = calorieRingColor,
+            trackColorInt = ringTrackColor
         )
 
-        val stepRingColor = android.graphics.Color.parseColor("#059669")
+        val stepRingColor = if (isNight) {
+            android.graphics.Color.parseColor("#6EE7B7")
+        } else {
+            android.graphics.Color.parseColor("#16A35B")
+        }
         val stepCenterLabel = WidgetRingBitmapRenderer.formatPercentLabel(snapshot.stepProgressFraction)
         val stepsRingBitmap = WidgetRingBitmapRenderer.renderRingBitmap(
             progressFraction = snapshot.stepProgressFraction,
             centerLabel = stepCenterLabel,
-            progressColorInt = stepRingColor
+            progressColorInt = stepRingColor,
+            trackColorInt = ringTrackColor
         )
 
         provideContent {
@@ -85,7 +103,12 @@ class CalorieFitGlanceWidget : GlanceAppWidget() {
             val revision = currentState<Preferences>()[KEY_REVISION] ?: 0
             val size = LocalSize.current
 
-            GlanceTheme {
+            GlanceTheme(
+                colors = ColorProviders(
+                    light = CalorieFitLightColorScheme,
+                    dark = CalorieFitDarkColorScheme
+                )
+            ) {
                 CalorieFitWidgetContent(
                     context = context,
                     snapshot = snapshot,

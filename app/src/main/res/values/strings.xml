@@ -3,4 +3,6 @@
     <string name="tagline">Track Calories. Reach Your Goals.</string>
     <string name="widget_name">CalorieFit Daily Tracker</string>
     <string name="widget_description">View your daily calorie progress, net balance, and step count right from your home screen.</string>
+    <string name="scan_food_title">Scan Food Photo</string>
+    <string name="camera_permission_rationale">Camera access lets you take pictures of your meals so CalorieFit can calculate calories and macros automatically.</string>
 </resources>

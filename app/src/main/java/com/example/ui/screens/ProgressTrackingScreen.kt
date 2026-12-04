@@ -80,9 +80,7 @@ import com.example.ui.components.formatStepDistance
 import com.example.ui.components.formatWeightDisplay
 import com.example.ui.components.formatWeightNumber
 import com.example.ui.components.rememberCsvExportLauncher
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.SoftMint
-import com.example.ui.theme.WarningAmberBg
+import com.example.ui.theme.CalorieFitTheme
 import com.example.util.DateUtils
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -117,6 +115,7 @@ fun ProgressTrackingScreen(
         onStatusMessage = { exportStatusMessage = it }
     )
 
+    val semantic = CalorieFitTheme.colors
     val unitSystem = profile.unitSystem
     val unitLabel = if (unitSystem == UnitSystem.METRIC) "kg" else "lb"
 
@@ -176,13 +175,13 @@ fun ProgressTrackingScreen(
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = "Export progress and weight history to CSV",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = "Export CSV",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -191,7 +190,7 @@ fun ProgressTrackingScreen(
             if (exportStatusMessage != null) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
@@ -207,11 +206,11 @@ fun ProgressTrackingScreen(
                         Text(
                             text = exportStatusMessage!!,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { exportStatusMessage = null }) {
-                            Text("OK")
+                            Text("OK", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -242,8 +241,8 @@ fun ProgressTrackingScreen(
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 CalorieFitCard(
                     onClick = onOpenDailySummary,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                     modifier = Modifier.testTag("progress_daily_summary_card")
                 ) {
                     Row(
@@ -269,12 +268,12 @@ fun ProgressTrackingScreen(
                             Text(
                                 text = "Daily Summary",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
                                 text = netSummaryText,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                             )
                         }
                         Icon(
@@ -291,7 +290,7 @@ fun ProgressTrackingScreen(
             // Segmented Toggle: Weight | Calories | Steps
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -310,7 +309,7 @@ fun ProgressTrackingScreen(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant
+                                    else Color.Transparent
                                 )
                                 .clickable { selectedTab = index }
                                 .testTag("progress_tab_${title.lowercase()}"),
@@ -445,12 +444,12 @@ fun ProgressTrackingScreen(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isNormalBmi) SoftMint else WarningAmberBg
+                                        color = if (isNormalBmi) semantic.brandSoftBg else semantic.warningBg
                                     ) {
                                         Text(
                                             text = bmiInfo.category.label,
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = if (isNormalBmi) BrandGreen else Color(0xFF78350F),
+                                            color = if (isNormalBmi) semantic.onBrandSoftBg else semantic.onWarningBg,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -757,7 +756,7 @@ fun ProgressTrackingScreen(
                                 Text(
                                     text = "${weeklyWhoActivity.moderateIntensityMinutes} / ${weeklyWhoActivity.minimumGoalMinutes} min",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (meetsWho) BrandGreen else MaterialTheme.colorScheme.primary
+                                    color = if (meetsWho) semantic.brandAccent else MaterialTheme.colorScheme.primary
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
@@ -767,8 +766,8 @@ fun ProgressTrackingScreen(
                                     .fillMaxWidth()
                                     .height(8.dp)
                                     .clip(RoundedCornerShape(4.dp)),
-                                color = if (meetsWho) BrandGreen else MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (meetsWho) semantic.brandAccent else MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 strokeCap = StrokeCap.Round
                             )
                             Spacer(modifier = Modifier.height(6.dp))
@@ -937,7 +936,7 @@ private fun RangeSelectorRow(
             Surface(
                 onClick = { onSelectDays(days) },
                 shape = RoundedCornerShape(10.dp),
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .padding(horizontal = 6.dp)
                     .height(36.dp)
@@ -979,7 +978,7 @@ private fun AddWeightBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier
@@ -1026,7 +1025,7 @@ private fun AddWeightBottomSheet(
                         label = { Text(label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.primary
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     )
                 }

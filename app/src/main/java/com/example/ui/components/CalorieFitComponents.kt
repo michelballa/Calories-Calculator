@@ -46,10 +46,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
 import com.example.R
 import com.example.domain.calculator.CalorieCalculator
 import com.example.domain.export.CsvExportPayload
 import com.example.domain.model.UnitSystem
+import com.example.ui.theme.BrandLogoDarkBacking
+import com.example.ui.theme.CalorieFitTheme
 import com.example.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,11 +66,30 @@ fun CalorieFitLogo(
     size: Dp = 32.dp,
     modifier: Modifier = Modifier
 ) {
-    Image(
-        painter = painterResource(id = R.drawable.ic_caloriefit_brand),
-        contentDescription = "CalorieFit logo",
-        modifier = modifier.size(size)
-    )
+    val isDark = CalorieFitTheme.colors.isDark
+    if (isDark) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(BrandLogoDarkBacking)
+                .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f), CircleShape)
+                .padding((size * 0.14f).coerceAtLeast(3.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_caloriefit_brand),
+                contentDescription = "CalorieFit logo",
+                modifier = Modifier.size(size * 0.72f)
+            )
+        }
+    } else {
+        Image(
+            painter = painterResource(id = R.drawable.ic_caloriefit_brand),
+            contentDescription = "CalorieFit logo",
+            modifier = modifier.size(size)
+        )
+    }
 }
 
 @Composable
@@ -130,7 +152,7 @@ fun CalorieFitOutlinedButton(
 @Composable
 fun CalorieFitCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     borderColor: Color = MaterialTheme.colorScheme.outline,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -245,7 +267,7 @@ fun MacroProgressBarRow(
                 .weight(1f)
                 .height(8.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         ) {
             Box(
                 modifier = Modifier

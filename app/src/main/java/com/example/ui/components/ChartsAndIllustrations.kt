@@ -37,15 +37,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
 import com.example.R
 import com.example.domain.model.MacroTargets
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.BrandGreenBright
-import com.example.ui.theme.BrandGreenLight
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.FatGold
-import com.example.ui.theme.ProteinPurple
+import com.example.ui.theme.CalorieFitTheme
 import com.example.util.DateUtils
 import kotlin.math.max
 import kotlin.math.min
@@ -58,16 +53,17 @@ fun CircularCalorieRing(
     modifier: Modifier = Modifier,
     ringSize: Dp = 196.dp
 ) {
+    val semantic = CalorieFitTheme.colors
     val rawRatio = if (target > 0) consumed.toFloat() / target.toFloat() else 0f
     val animatedSweep by animateFloatAsState(
         targetValue = (rawRatio.coerceIn(0f, 1f)) * 360f,
         animationSpec = tween(durationMillis = 600),
         label = "calorie_ring_sweep"
     )
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val isOver = target > 0 && consumed > target
-    val primaryColor = if (isOver) ErrorRed else BrandGreen
-    val secondaryColor = if (isOver) CarbsAmber else BrandGreenBright
+    val primaryColor = if (isOver) semantic.errorAccent else semantic.brandAccent
+    val secondaryColor = if (isOver) semantic.carbsAccent else semantic.brandAccentBright
 
     Box(
         modifier = modifier.size(ringSize),
@@ -140,9 +136,10 @@ fun CircularStepsRing(
         animationSpec = tween(durationMillis = 600),
         label = "steps_ring_sweep"
     )
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val primaryColor = if (goalReached) BrandGreen else MaterialTheme.colorScheme.primary
-    val secondaryColor = BrandGreenBright
+    val semantic = CalorieFitTheme.colors
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val primaryColor = if (goalReached) semantic.brandAccent else MaterialTheme.colorScheme.primary
+    val secondaryColor = semantic.brandAccentBright
     val pct = (rawRatio * 100f).roundToInt()
 
     Box(
@@ -223,6 +220,10 @@ fun MacroDonutChart(
     modifier: Modifier = Modifier,
     chartSize: Dp = 92.dp
 ) {
+    val semantic = CalorieFitTheme.colors
+    val proteinColor = semantic.proteinAccent
+    val carbsColor = semantic.carbsAccent
+    val fatColor = semantic.fatAccent
     val totalPct = max(
         1,
         macroTargets.proteinPercent + macroTargets.carbsPercent + macroTargets.fatPercent
@@ -241,7 +242,7 @@ fun MacroDonutChart(
         var currentAngle = -90f
         if (pSweep > 0f) {
             drawArc(
-                color = ProteinPurple,
+                color = proteinColor,
                 startAngle = currentAngle,
                 sweepAngle = max(0f, pSweep - gap),
                 useCenter = false,
@@ -253,7 +254,7 @@ fun MacroDonutChart(
         }
         if (cSweep > 0f) {
             drawArc(
-                color = CarbsAmber,
+                color = carbsColor,
                 startAngle = currentAngle,
                 sweepAngle = max(0f, cSweep - gap),
                 useCenter = false,
@@ -265,7 +266,7 @@ fun MacroDonutChart(
         }
         if (fSweep > 0f) {
             drawArc(
-                color = FatGold,
+                color = fatColor,
                 startAngle = currentAngle,
                 sweepAngle = max(0f, fSweep - gap),
                 useCenter = false,
@@ -289,11 +290,12 @@ fun WeightLineChart(
     unitLabel: String,
     modifier: Modifier = Modifier
 ) {
+    val semantic = CalorieFitTheme.colors
     val gridColor = MaterialTheme.colorScheme.outline
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
-    val lineColor = BrandGreen
-    val targetLineColor = BrandGreenLight
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val lineColor = semantic.brandAccent
+    val targetLineColor = semantic.brandAccentBright
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
 
     if (points.isEmpty()) {
         Box(
@@ -446,8 +448,12 @@ fun CalorieHistoryBarChart(
     targetCalories: Int,
     modifier: Modifier = Modifier
 ) {
+    val semantic = CalorieFitTheme.colors
     val gridColor = MaterialTheme.colorScheme.outline
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+    val targetLineColor = semantic.brandAccentBright
+    val normalBarColor = semantic.brandAccent
+    val overBarColor = semantic.carbsAccent
 
     if (points.isEmpty()) {
         Box(
@@ -510,7 +516,7 @@ fun CalorieHistoryBarChart(
         if (targetCalories > 0) {
             val targetY = topPad + plotH * (1f - (targetCalories.toFloat() / maxVal))
             drawLine(
-                color = BrandGreenLight,
+                color = targetLineColor,
                 start = Offset(leftPad, targetY),
                 end = Offset(leftPad + plotW, targetY),
                 strokeWidth = 1.5.dp.toPx(),
@@ -524,7 +530,7 @@ fun CalorieHistoryBarChart(
             val barH = (pt.value / maxVal) * plotH
             val x = leftPad + idx * slotW + (slotW - barW) / 2f
             val y = topPad + plotH - barH
-            val barColor = if (targetCalories > 0 && pt.value > targetCalories) CarbsAmber else BrandGreen
+            val barColor = if (targetCalories > 0 && pt.value > targetCalories) overBarColor else normalBarColor
             drawRoundRect(
                 color = barColor,
                 topLeft = Offset(x, y),
@@ -557,8 +563,12 @@ fun StepsHistoryBarChart(
     stepGoal: Int,
     modifier: Modifier = Modifier
 ) {
+    val semantic = CalorieFitTheme.colors
     val gridColor = MaterialTheme.colorScheme.outline
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+    val goalLineColor = semantic.brandAccentBright
+    val goalMetBarColor = semantic.brandAccent
+    val activeBarColor = semantic.brandAccentBright
 
     if (points.isEmpty()) {
         Box(
@@ -622,7 +632,7 @@ fun StepsHistoryBarChart(
         if (stepGoal > 0) {
             val targetY = topPad + plotH * (1f - (stepGoal.toFloat() / maxVal))
             drawLine(
-                color = BrandGreenLight,
+                color = goalLineColor,
                 start = Offset(leftPad, targetY),
                 end = Offset(leftPad + plotW, targetY),
                 strokeWidth = 1.5.dp.toPx(),
@@ -636,7 +646,7 @@ fun StepsHistoryBarChart(
             val barH = (pt.value / maxVal) * plotH
             val x = leftPad + idx * slotW + (slotW - barW) / 2f
             val y = topPad + plotH - barH
-            val barColor = if (stepGoal > 0 && pt.value >= stepGoal) BrandGreen else BrandGreenBright
+            val barColor = if (stepGoal > 0 && pt.value >= stepGoal) goalMetBarColor else activeBarColor
             drawRoundRect(
                 color = barColor,
                 topLeft = Offset(x, y),
@@ -681,6 +691,7 @@ fun OnboardingHeroIllustration(
             .testTag("onboarding_hero_image_$page"),
         shape = RoundedCornerShape(36.dp),
         color = Color.White,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
         tonalElevation = 0.dp
     ) {
         Image(

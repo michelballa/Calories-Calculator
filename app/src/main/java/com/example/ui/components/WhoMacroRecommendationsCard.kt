@@ -40,11 +40,7 @@ import com.example.domain.calculator.WhoMacroFoodRecommender
 import com.example.domain.calculator.WhoMacroFoodRecommender.RecommendationFocus
 import com.example.domain.calculator.WhoMacroFoodRecommender.RecommendedFoodEntry
 import com.example.domain.calculator.WhoMacroFoodRecommender.WhoRecommendationSummary
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.ErrorRed
-import com.example.ui.theme.FatGold
-import com.example.ui.theme.ProteinPurple
+import com.example.ui.theme.CalorieFitTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -58,10 +54,11 @@ fun WhoMacroRecommendationsCard(
     modifier: Modifier = Modifier
 ) {
     val gaps = summary.gaps
+    val semantic = CalorieFitTheme.colors
 
     CalorieFitCard(
         modifier = modifier.testTag("diary_who_recommendations_card"),
-        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -78,7 +75,7 @@ fun WhoMacroRecommendationsCard(
                 Icon(
                     imageVector = Icons.Rounded.HealthAndSafety,
                     contentDescription = "WHO nutrition recommendations",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -97,9 +94,9 @@ fun WhoMacroRecommendationsCard(
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = if (gaps.isOverWhoFatCap) {
-                    ErrorRed.copy(alpha = 0.14f)
+                    semantic.errorBg
                 } else {
-                    BrandGreen.copy(alpha = 0.14f)
+                    semantic.brandSoftBg
                 }
             ) {
                 Text(
@@ -109,7 +106,7 @@ fun WhoMacroRecommendationsCard(
                         "WHO <=30% Fat"
                     },
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (gaps.isOverWhoFatCap) ErrorRed else BrandGreen,
+                    color = if (gaps.isOverWhoFatCap) semantic.onErrorBg else semantic.onBrandSoftBg,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
@@ -127,19 +124,22 @@ fun WhoMacroRecommendationsCard(
             MacroGapPill(
                 label = "Protein left",
                 grams = gaps.remainingProteinGrams,
-                accent = ProteinPurple,
+                accent = semantic.proteinAccent,
+                containerBg = semantic.proteinSoftBg,
                 modifier = Modifier.weight(1f)
             )
             MacroGapPill(
                 label = "Carbs left",
                 grams = gaps.remainingCarbsGrams,
-                accent = CarbsAmber,
+                accent = semantic.carbsAccent,
+                containerBg = semantic.carbsSoftBg,
                 modifier = Modifier.weight(1f)
             )
             MacroGapPill(
                 label = "Fat left",
                 grams = gaps.remainingFatGrams,
-                accent = FatGold,
+                accent = semantic.fatAccent,
+                containerBg = semantic.fatSoftBg,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -148,13 +148,13 @@ fun WhoMacroRecommendationsCard(
 
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 text = summary.whoGuidanceBanner,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier
                     .padding(horizontal = 10.dp, vertical = 6.dp)
                     .testTag("who_rec_guidance_banner")
@@ -177,7 +177,7 @@ fun WhoMacroRecommendationsCard(
                     },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
                     modifier = Modifier.testTag("who_rec_focus_${focus.name.lowercase(Locale.US)}")
                 )
@@ -215,12 +215,13 @@ private fun MacroGapPill(
     label: String,
     grams: Double,
     accent: Color,
+    containerBg: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = accent.copy(alpha = 0.11f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f)),
+        color = containerBg,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         modifier = modifier
     ) {
         Column(
@@ -249,9 +250,10 @@ private fun RecommendedFoodMiniCard(
     onQuickLog: () -> Unit,
     onCustomize: () -> Unit
 ) {
+    val semantic = CalorieFitTheme.colors
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .width(232.dp)
@@ -270,12 +272,12 @@ private fun RecommendedFoodMiniCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = BrandGreen.copy(alpha = 0.14f)
+                    color = semantic.brandSoftBg
                 ) {
                     Text(
                         text = item.whoBadge,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = BrandGreen,
+                        color = semantic.onBrandSoftBg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

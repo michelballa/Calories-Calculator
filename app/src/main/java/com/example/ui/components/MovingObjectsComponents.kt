@@ -38,115 +38,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.WalkingPace
-import com.example.ui.theme.BrandGreen
-import com.example.ui.theme.BrandGreenBright
-import com.example.ui.theme.BrandGreenLight
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.FatGold
-import com.example.ui.theme.ProteinPurple
+import com.example.ui.theme.CalorieFitTheme
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-private data class OrbitOrbSpec(
-    val radiusFractionX: Float,
-    val radiusFractionY: Float,
-    val phaseOffsetRad: Float,
-    val speedCycles: Int,
-    val dotRadiusDp: Float,
-    val color: Color,
-    val alpha: Float
-)
-
-/**
- * Ambient moving calorie & macro energy orbs orbiting gently around the dashboard ring.
- * Tapping triggers a finite radiating burst of energy sparks.
- */
-@Composable
-fun FloatingEnergyOrbsCanvas(
-    isOverTarget: Boolean,
-    modifier: Modifier = Modifier,
-    burstTriggerFraction: Float = 0f
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "calorie_orbs_loop")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "calorie_orbs_phase"
-    )
-
-    val primaryGlow = if (isOverTarget) CarbsAmber else BrandGreen
-    val secondaryGlow = if (isOverTarget) FatGold else BrandGreenBright
-
-    val orbs = remember(primaryGlow, secondaryGlow) {
-        listOf(
-            OrbitOrbSpec(0.42f, 0.34f, 0.0f, 1, 7.5f, primaryGlow, 0.36f),
-            OrbitOrbSpec(0.38f, 0.41f, 1.3f, 2, 6.0f, ProteinPurple, 0.34f),
-            OrbitOrbSpec(0.45f, 0.30f, 2.5f, 1, 6.5f, CarbsAmber, 0.34f),
-            OrbitOrbSpec(0.35f, 0.44f, 3.8f, 2, 5.5f, FatGold, 0.36f),
-            OrbitOrbSpec(0.46f, 0.38f, 4.9f, 1, 5.0f, secondaryGlow, 0.32f),
-            OrbitOrbSpec(0.31f, 0.28f, 5.6f, 3, 4.0f, BrandGreenLight, 0.28f)
-        )
-    }
-
-    Canvas(
-        modifier = modifier
-            .fillMaxSize()
-            .semantics {
-                contentDescription = "Animated moving nutrition and energy orbs"
-            }
-    ) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-
-        orbs.forEachIndexed { idx, orb ->
-            val angle = phase * orb.speedCycles + orb.phaseOffsetRad
-            val wobble = sin(phase * 2f + idx) * 6.dp.toPx()
-            val x = cx + cos(angle) * (size.width * orb.radiusFractionX) + wobble
-            val y = cy + sin(angle) * (size.height * orb.radiusFractionY) - wobble * 0.5f
-            val r = orb.dotRadiusDp.dp.toPx()
-
-            drawCircle(
-                color = orb.color.copy(alpha = orb.alpha * 0.45f),
-                radius = r * 1.9f,
-                center = Offset(x, y)
-            )
-            drawCircle(
-                color = orb.color.copy(alpha = orb.alpha),
-                radius = r,
-                center = Offset(x, y)
-            )
-        }
-
-        if (burstTriggerFraction > 0f && burstTriggerFraction < 1f) {
-            val burstAlpha = (1f - burstTriggerFraction).coerceIn(0f, 1f)
-            val maxRadius = size.minDimension * 0.48f
-            val count = 10
-            for (i in 0 until count) {
-                val theta = ((i.toFloat() / count) * 2.0 * PI).toFloat() + burstTriggerFraction * 0.6f
-                val dist = (size.minDimension * 0.16f) + maxRadius * burstTriggerFraction
-                val bx = cx + cos(theta) * dist
-                val by = cy + sin(theta) * dist
-                val sparkColor = when (i % 4) {
-                    0 -> primaryGlow
-                    1 -> ProteinPurple
-                    2 -> CarbsAmber
-                    else -> FatGold
-                }
-                drawCircle(
-                    color = sparkColor.copy(alpha = burstAlpha * 0.85f),
-                    radius = (4.5f * (1f - burstTriggerFraction * 0.5f)).dp.toPx(),
-                    center = Offset(bx, by)
-                )
-            }
-        }
-    }
-}
 
 /**
  * Interactive horizontal motion track featuring a live articulated walker/runner sprite,
@@ -199,13 +95,24 @@ fun AnimatedStepRunnerTrack(
         label = "runner_scenery_scroll"
     )
 
-    val trackSurface = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-    val skyTintTop = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    val skyTintBottom = trackSurface
-    val runnerColor = if (goalReached) BrandGreen else MaterialTheme.colorScheme.primary
-    val accentColor = BrandGreenBright
-    val groundLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-    val cloudColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+    val semantic = CalorieFitTheme.colors
+    val skyTintTop = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (semantic.isDark) 0.72f else 0.5f)
+    val skyTintBottom = MaterialTheme.colorScheme.surfaceContainerHigh
+    val runnerColor = if (goalReached) semantic.brandAccent else MaterialTheme.colorScheme.primary
+    val accentColor = semantic.brandAccentBright
+    val groundLineColor = MaterialTheme.colorScheme.outline
+    val cloudColor = if (semantic.isDark) {
+        MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.65f)
+    } else {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
+    }
+    val pendingFlagColor = semantic.carbsAccent
+    val confettiColors = listOf(
+        semantic.brandAccent,
+        semantic.carbsAccent,
+        semantic.proteinAccent,
+        semantic.fatAccent
+    )
 
     Box(
         modifier = modifier
@@ -316,7 +223,7 @@ fun AnimatedStepRunnerTrack(
             val flagX = w - padX
             val flagTopY = groundY - 26.dp.toPx()
             drawLine(
-                color = if (goalReached) BrandGreen else groundLineColor,
+                color = if (goalReached) runnerColor else groundLineColor,
                 start = Offset(flagX, groundY),
                 end = Offset(flagX, flagTopY),
                 strokeWidth = 2.dp.toPx(),
@@ -331,7 +238,7 @@ fun AnimatedStepRunnerTrack(
             }
             drawPath(
                 path = pennant,
-                color = if (goalReached) BrandGreen else CarbsAmber
+                color = if (goalReached) runnerColor else pendingFlagColor
             )
 
             // Articulated moving walker/runner figure
@@ -399,14 +306,13 @@ fun AnimatedStepRunnerTrack(
                 val burstProgress = if (boostAnim.value in 0.01f..0.99f) boostAnim.value else (sceneryScroll % 1f)
                 val originX = if (goalReached && boostAnim.value == 0f) flagX else runnerX
                 val originY = hipY
-                val colors = listOf(BrandGreen, CarbsAmber, ProteinPurple, FatGold)
                 for (i in 0 until 6) {
                     val angle = -PI.toFloat() * (0.15f + 0.14f * i)
                     val radius = (6.dp.toPx()) + burstProgress * 22.dp.toPx()
                     val px = originX + cos(angle) * radius
                     val py = originY + sin(angle) * radius
                     drawCircle(
-                        color = colors[i % colors.size].copy(alpha = pAlpha),
+                        color = confettiColors[i % confettiColors.size].copy(alpha = pAlpha),
                         radius = 2.4.dp.toPx(),
                         center = Offset(px, py)
                     )
@@ -434,7 +340,11 @@ fun FloatingOnboardingBackdrop(
         ),
         label = "onboarding_phase"
     )
+    val semantic = CalorieFitTheme.colors
     val ringColor = MaterialTheme.colorScheme.primary
+    val satelliteBrand = semantic.brandAccent
+    val satelliteCarbs = semantic.carbsAccent
+    val satelliteProtein = semantic.proteinAccent
 
     Box(
         modifier = modifier
@@ -451,16 +361,16 @@ fun FloatingOnboardingBackdrop(
             val orbitRadius = 114.dp.toPx()
 
             drawCircle(
-                color = ringColor.copy(alpha = 0.12f),
+                color = ringColor.copy(alpha = if (semantic.isDark) 0.22f else 0.12f),
                 radius = orbitRadius,
                 center = Offset(cx, cy),
                 style = Stroke(width = 1.5.dp.toPx())
             )
 
             val satellites = listOf(
-                Triple(0f, BrandGreen, 6.dp.toPx()),
-                Triple(2.1f, CarbsAmber, 5.dp.toPx()),
-                Triple(4.2f, ProteinPurple, 5.dp.toPx())
+                Triple(0f, satelliteBrand, 6.dp.toPx()),
+                Triple(2.1f, satelliteCarbs, 5.dp.toPx()),
+                Triple(4.2f, satelliteProtein, 5.dp.toPx())
             )
             satellites.forEach { (offset, color, radius) ->
                 val theta = phase + offset

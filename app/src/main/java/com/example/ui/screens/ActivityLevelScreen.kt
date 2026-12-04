@@ -52,9 +52,7 @@ import com.example.domain.model.ActivityLevel
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
 import com.example.ui.components.StepProgressHeader
-import com.example.ui.theme.CarbsAmber
-import com.example.ui.theme.FatGold
-import com.example.ui.theme.ProteinPurple
+import com.example.ui.theme.CalorieFitTheme
 import com.example.ui.viewmodel.CalculatorDraftState
 import kotlin.math.roundToInt
 
@@ -68,6 +66,7 @@ fun ActivityLevelScreen(
 ) {
     var showMacroCustomization by remember { mutableStateOf(false) }
     val macroSum = draft.proteinPercent + draft.carbsPercent + draft.fatPercent
+    val semantic = CalorieFitTheme.colors
 
     Column(
         modifier = Modifier
@@ -109,8 +108,8 @@ fun ActivityLevelScreen(
 
                 CalorieFitCard(
                     onClick = { onActivitySelected(level) },
-                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                    else MaterialTheme.colorScheme.surface,
+                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainer,
                     borderColor = if (selected) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.testTag("activity_card_${level.name.lowercase()}")
@@ -126,7 +125,7 @@ fun ActivityLevelScreen(
                                 .clip(CircleShape)
                                 .background(
                                     if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant
+                                    else MaterialTheme.colorScheme.surfaceContainerHighest
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -143,12 +142,14 @@ fun ActivityLevelScreen(
                             Text(
                                 text = level.title,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "${level.subtitle} · ${level.multiplier}x",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -164,7 +165,7 @@ fun ActivityLevelScreen(
             // Optional Macronutrient Split Customization
             CalorieFitCard(
                 onClick = { showMacroCustomization = !showMacroCustomization },
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -239,7 +240,7 @@ fun ActivityLevelScreen(
                         MacroPercentSlider(
                             label = "Protein (${draft.proteinPercent}%)",
                             value = draft.proteinPercent,
-                            color = ProteinPurple,
+                            color = semantic.proteinAccent,
                             onValueChange = { p ->
                                 onMacrosUpdated(p, draft.carbsPercent, draft.fatPercent)
                             }
@@ -247,7 +248,7 @@ fun ActivityLevelScreen(
                         MacroPercentSlider(
                             label = "Carbohydrates (${draft.carbsPercent}%)",
                             value = draft.carbsPercent,
-                            color = CarbsAmber,
+                            color = semantic.carbsAccent,
                             onValueChange = { c ->
                                 onMacrosUpdated(draft.proteinPercent, c, draft.fatPercent)
                             }
@@ -255,7 +256,7 @@ fun ActivityLevelScreen(
                         MacroPercentSlider(
                             label = "Fat (${draft.fatPercent}%)",
                             value = draft.fatPercent,
-                            color = FatGold,
+                            color = semantic.fatAccent,
                             onValueChange = { f ->
                                 onMacrosUpdated(draft.proteinPercent, draft.carbsPercent, f)
                             }

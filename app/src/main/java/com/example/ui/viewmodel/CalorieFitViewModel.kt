@@ -1,8 +1,13 @@
 package com.example.ui.viewmodel
 
+import android.graphics.Bitmap
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.ai.FirebaseFoodPhotoCalorieAnalyzer
+import com.example.ai.FoodPhotoAnalysisResult
+import com.example.ai.FoodPhotoCalorieAnalyzer
 import com.example.data.local.DailyCalorieSummary
 import com.example.data.local.DailyStepsEntity
 import com.example.data.local.FoodCatalogEntity
@@ -30,7 +35,10 @@ import com.example.domain.model.WalkingPace
 import com.example.domain.model.WeightGoal
 import com.example.sensors.StepTrackingCoordinator
 import com.example.util.DateUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +52,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private const val TAG_PHOTO_AI = "CalorieFitPhotoVM"
+
+sealed interface FoodPhotoAnalysisUiState {
+    data object Idle : FoodPhotoAnalysisUiState
+    data class Analyzing(val previewBitmap: Bitmap) : FoodPhotoAnalysisUiState
+    data class Success(
+        val previewBitmap: Bitmap,
+        val baseResult: FoodPhotoAnalysisResult,
+        val portionMultiplier: Double = 1.0
+    ) : FoodPhotoAnalysisUiState {
+        val scaledResult: FoodPhotoAnalysisResult
+            get() = baseResult.scaledBy(portionMultiplier)
+    }
+    data class Error(
+        val previewBitmap: Bitmap?,
+        val message: String
+    ) : FoodPhotoAnalysisUiState
+}
 
 data class CalculatorDraftState(
     val sex: Sex = Sex.MALE,
@@ -70,8 +97,13 @@ data class CalculatorDraftState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalorieFitViewModel(
     private val repository: CalorieFitRepository,
-    private val stepTrackingCoordinator: StepTrackingCoordinator? = null
+    private val stepTrackingCoordinator: StepTrackingCoordinator? = null,
+    private val foodPhotoAnalyzer: FoodPhotoCalorieAnalyzer = FirebaseFoodPhotoCalorieAnalyzer()
 ) : ViewModel() {
+
+    private val _foodPhotoState = MutableStateFlow<FoodPhotoAnalysisUiState>(FoodPhotoAnalysisUiState.Idle)
+    val foodPhotoState: StateFlow<FoodPhotoAnalysisUiState> = _foodPhotoState.asStateFlow()
+    private var photoAnalysisJob: Job? = null
 
     private val _isProfileLoaded = MutableStateFlow(false)
     val isProfileLoaded: StateFlow<Boolean> = _isProfileLoaded.asStateFlow()
@@ -604,6 +636,64 @@ class CalorieFitViewModel(
         }
     }
 
+    fun analyzeFoodPhoto(bitmap: Bitmap) {
+        photoAnalysisJob?.cancel()
+        photoAnalysisJob = viewModelScope.launch {
+            _foodPhotoState.value = FoodPhotoAnalysisUiState.Analyzing(bitmap)
+            try {
+                val result = foodPhotoAnalyzer.analyzeFoodPhoto(bitmap)
+                if (!result.isFoodDetected || result.estimatedCalories <= 0) {
+                    _foodPhotoState.value = FoodPhotoAnalysisUiState.Error(
+                        previewBitmap = bitmap,
+                        message = result.healthNote.ifBlank {
+                            "No food items detected in this picture. Please retake a clearer photo of your meal."
+                        }
+                    )
+                } else {
+                    _foodPhotoState.value = FoodPhotoAnalysisUiState.Success(
+                        previewBitmap = bitmap,
+                        baseResult = result,
+                        portionMultiplier = 1.0
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG_PHOTO_AI, "Food photo calorie analysis timed out", e)
+                _foodPhotoState.value = FoodPhotoAnalysisUiState.Error(
+                    previewBitmap = bitmap,
+                    message = "Food calorie analysis timed out. Please try again with a clearer photo or check your connection."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG_PHOTO_AI, "Food photo calorie analysis failed", e)
+                _foodPhotoState.value = FoodPhotoAnalysisUiState.Error(
+                    previewBitmap = bitmap,
+                    message = e.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Could not analyze food photo. Please try again."
+                )
+            }
+        }
+    }
+
+    fun updateAnalyzedPortionMultiplier(multiplier: Double) {
+        val current = _foodPhotoState.value
+        if (current is FoodPhotoAnalysisUiState.Success) {
+            _foodPhotoState.value = current.copy(
+                portionMultiplier = multiplier.coerceIn(0.25, 4.0)
+            )
+        }
+    }
+
+    fun setFoodPhotoError(bitmap: Bitmap?, message: String) {
+        photoAnalysisJob?.cancel()
+        _foodPhotoState.value = FoodPhotoAnalysisUiState.Error(bitmap, message)
+    }
+
+    fun clearFoodPhotoAnalysis() {
+        photoAnalysisJob?.cancel()
+        _foodPhotoState.value = FoodPhotoAnalysisUiState.Idle
+    }
+
     fun setProgressRangeDays(days: Int) {
         _progressRangeDays.value = days
     }
@@ -844,11 +934,12 @@ class CalorieFitViewModel(
 
     class Factory(
         private val repository: CalorieFitRepository,
-        private val stepTrackingCoordinator: StepTrackingCoordinator? = null
+        private val stepTrackingCoordinator: StepTrackingCoordinator? = null,
+        private val foodPhotoAnalyzer: FoodPhotoCalorieAnalyzer = FirebaseFoodPhotoCalorieAnalyzer()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return CalorieFitViewModel(repository, stepTrackingCoordinator) as T
+            return CalorieFitViewModel(repository, stepTrackingCoordinator, foodPhotoAnalyzer) as T
         }
     }
 }
