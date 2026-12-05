@@ -103,6 +103,7 @@ class CalorieFitWidgetTest {
 
         app.database.foodEntryDao().deleteAll()
         app.database.stepsDao().deleteAll()
+        app.database.userProfileDao().deleteAll()
         app.preferencesRepository.clearAll()
 
         try {
@@ -161,6 +162,7 @@ class CalorieFitWidgetTest {
         } finally {
             app.database.foodEntryDao().deleteAll()
             app.database.stepsDao().deleteAll()
+            app.database.userProfileDao().deleteAll()
             app.preferencesRepository.clearAll()
         }
     }

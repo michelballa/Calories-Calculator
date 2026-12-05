@@ -32,8 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -46,31 +49,17 @@ import com.example.ui.screens.DailySummaryScreen
 import com.example.ui.screens.FoodDiaryScreen
 import com.example.ui.screens.GoalSelectionScreen
 import com.example.ui.screens.HomeDashboardScreen
-import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.PersonalDetailsScreen
 import com.example.ui.screens.ProgressTrackingScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.WelcomeScreen
 import com.example.ui.viewmodel.CalorieFitViewModel
+import com.example.ui.viewmodel.SetupStep
 import com.example.util.DateUtils
 
-object Routes {
-    const val SPLASH = "splash"
-    const val ONBOARDING = "onboarding"
-    const val PERSONAL_DETAILS = "personal_details"
-    const val GOAL_SELECTION = "goal_selection"
-    const val ACTIVITY_LEVEL = "activity_level"
-    const val RESULTS = "results"
-    const val BMI_CALCULATOR = "bmi_calculator"
-    const val HOME = "home"
-    const val DIARY = "diary"
-    const val PROGRESS = "progress"
-    const val DAILY_SUMMARY = "daily_summary"
-    const val SETTINGS = "settings"
-}
-
 private data class BottomNavTab(
-    val route: String,
+    val destination: CalorieFitRoute,
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
@@ -78,23 +67,25 @@ private data class BottomNavTab(
 )
 
 private val mainTabs = listOf(
-    BottomNavTab(Routes.HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
-    BottomNavTab(Routes.DIARY, "Meals", Icons.Rounded.RestaurantMenu, Icons.Outlined.RestaurantMenu, "nav_meals"),
-    BottomNavTab(Routes.PERSONAL_DETAILS, "Calculator", Icons.Rounded.Calculate, Icons.Outlined.Calculate, "nav_calculator"),
-    BottomNavTab(Routes.PROGRESS, "Progress", Icons.AutoMirrored.Rounded.ShowChart, Icons.AutoMirrored.Outlined.ShowChart, "nav_progress")
+    BottomNavTab(CalorieFitRoute.Home, "Home", Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
+    BottomNavTab(CalorieFitRoute.Diary, "Meals", Icons.Rounded.RestaurantMenu, Icons.Outlined.RestaurantMenu, "nav_meals"),
+    BottomNavTab(CalorieFitRoute.PersonalDetails, "Calculator", Icons.Rounded.Calculate, Icons.Outlined.Calculate, "nav_calculator"),
+    BottomNavTab(CalorieFitRoute.Progress, "Progress", Icons.AutoMirrored.Rounded.ShowChart, Icons.AutoMirrored.Outlined.ShowChart, "nav_progress")
 )
 
 @Composable
 fun CalorieFitNavGraph(
-    viewModel: CalorieFitViewModel,
+    viewModel: CalorieFitViewModel = hiltViewModel(),
     stepCounterManager: StepCounterManager,
     requestedRoute: String? = null,
-    onConsumeRequestedRoute: () -> Unit = {}
+    onConsumeRequestedRoute: () -> Unit = {},
+    navController: NavHostController = rememberNavController(),
+    startDestination: CalorieFitRoute = CalorieFitRoute.Splash
 ) {
-    val navController = rememberNavController()
     val isProfileLoaded by viewModel.isProfileLoaded.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val draft by viewModel.calculatorDraft.collectAsStateWithLifecycle()
+    val setupProgress by viewModel.setupProgress.collectAsStateWithLifecycle()
     val todayTotals by viewModel.todayTotals.collectAsStateWithLifecycle()
     val todayStepBurn by viewModel.todayStepBurn.collectAsStateWithLifecycle()
     val liveCadenceSpm by viewModel.liveCadenceSpm.collectAsStateWithLifecycle()
@@ -119,16 +110,26 @@ fun CalorieFitNavGraph(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val currentRoute = currentDestination?.route
 
-    val showMainNavBar = currentRoute in setOf(Routes.HOME, Routes.DIARY, Routes.PROGRESS)
+    val showMainNavBar = currentDestination?.let { dest ->
+        dest.hasRoute<CalorieFitRoute.Home>() ||
+            dest.hasRoute<CalorieFitRoute.Diary>() ||
+            dest.hasRoute<CalorieFitRoute.Progress>()
+    } == true
 
     LaunchedEffect(isProfileLoaded, userProfile.hasCompletedOnboarding, requestedRoute) {
-        val route = requestedRoute ?: return@LaunchedEffect
+        val destination = CalorieFitRoute.fromDeepLinkString(requestedRoute) ?: return@LaunchedEffect
         if (isProfileLoaded && userProfile.hasCompletedOnboarding) {
-            if (route in setOf(Routes.HOME, Routes.DIARY, Routes.DAILY_SUMMARY, Routes.PROGRESS, Routes.SETTINGS)) {
-                navController.navigate(route) {
-                    popUpTo(Routes.HOME) { saveState = true }
+            if (destination in setOf(
+                    CalorieFitRoute.Home,
+                    CalorieFitRoute.Diary,
+                    CalorieFitRoute.DailySummary,
+                    CalorieFitRoute.Progress,
+                    CalorieFitRoute.Settings
+                )
+            ) {
+                navController.navigate(destination) {
+                    popUpTo<CalorieFitRoute.Home> { saveState = true }
                     launchSingleTop = true
                 }
             }
@@ -140,14 +141,14 @@ fun CalorieFitNavGraph(
         val useNavRail = maxWidth >= 600.dp && showMainNavBar
 
         val onTabClick: (BottomNavTab) -> Unit = { tab ->
-            if (tab.route == Routes.PERSONAL_DETAILS) {
-                viewModel.syncDraftFromProfile()
-                navController.navigate(Routes.PERSONAL_DETAILS) {
+            if (tab.destination == CalorieFitRoute.PersonalDetails) {
+                viewModel.startSetupFlow()
+                navController.navigate(CalorieFitRoute.PersonalDetails) {
                     launchSingleTop = true
                 }
             } else {
-                navController.navigate(tab.route) {
-                    popUpTo(Routes.HOME) {
+                navController.navigate(tab.destination) {
+                    popUpTo<CalorieFitRoute.Home> {
                         saveState = true
                     }
                     launchSingleTop = true
@@ -164,7 +165,9 @@ fun CalorieFitNavGraph(
                         tonalElevation = 0.dp
                     ) {
                         mainTabs.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            val selected = currentDestination?.hierarchy?.any {
+                                it.hasRoute(tab.destination::class)
+                            } == true
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { onTabClick(tab) },
@@ -195,7 +198,9 @@ fun CalorieFitNavGraph(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ) {
                         mainTabs.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            val selected = currentDestination?.hierarchy?.any {
+                                it.hasRoute(tab.destination::class)
+                            } == true
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { onTabClick(tab) },
@@ -221,43 +226,52 @@ fun CalorieFitNavGraph(
 
                 NavHost(
                     navController = navController,
-                    startDestination = Routes.SPLASH,
+                    startDestination = startDestination,
                     enterTransition = { fadeIn(animationSpec = tween(200)) },
                     exitTransition = { fadeOut(animationSpec = tween(200)) },
                     modifier = Modifier.weight(1f)
                 ) {
-                    composable(Routes.SPLASH) {
+                    composable<CalorieFitRoute.Splash> {
                         SplashScreen(
                             isProfileLoaded = isProfileLoaded,
                             hasCompletedOnboarding = userProfile.hasCompletedOnboarding,
                             onNavigateNext = { goToHome ->
-                                val target = if (goToHome) Routes.HOME else Routes.ONBOARDING
+                                val target: CalorieFitRoute = if (goToHome) {
+                                    CalorieFitRoute.Home
+                                } else {
+                                    CalorieFitRoute.Welcome
+                                }
                                 navController.navigate(target) {
-                                    popUpTo(Routes.SPLASH) { inclusive = true }
+                                    popUpTo<CalorieFitRoute.Splash> { inclusive = true }
                                 }
                             }
                         )
                     }
 
-                    composable(Routes.ONBOARDING) {
-                        OnboardingScreen(
+                    composable<CalorieFitRoute.Welcome> {
+                        WelcomeScreen(
                             onGetStarted = {
-                                viewModel.syncDraftFromProfile()
-                                navController.navigate(Routes.PERSONAL_DETAILS)
+                                viewModel.startSetupFlow()
+                                navController.navigate(CalorieFitRoute.PersonalDetails) {
+                                    launchSingleTop = true
+                                }
                             },
                             onSkip = {
                                 viewModel.markOnboardingCompleted()
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                                navController.navigate(CalorieFitRoute.Home) {
+                                    popUpTo<CalorieFitRoute.Welcome> { inclusive = true }
                                 }
                             }
                         )
                     }
 
-                    composable(Routes.PERSONAL_DETAILS) {
+                    composable<CalorieFitRoute.PersonalDetails> {
                         PersonalDetailsScreen(
                             draft = draft,
-                            onBack = { navController.popBackStack() },
+                            onBack = {
+                                viewModel.onSetupStepBack(SetupStep.WELCOME)
+                                navController.popBackStack()
+                            },
                             onSexSelected = viewModel::updateSex,
                             onUnitSystemSelected = viewModel::switchCalculatorUnitSystem,
                             onAgeChanged = viewModel::updateAge,
@@ -268,51 +282,70 @@ fun CalorieFitNavGraph(
                             onFormulaSelected = viewModel::updateFormula,
                             onBodyFatChanged = viewModel::updateBodyFat,
                             onOpenBmiCalculator = {
-                                navController.navigate(Routes.BMI_CALCULATOR) {
+                                navController.navigate(CalorieFitRoute.BmiCalculator) {
                                     launchSingleTop = true
                                 }
                             },
                             onNext = {
-                                if (viewModel.validatePersonalDetails()) {
-                                    navController.navigate(Routes.GOAL_SELECTION)
+                                if (viewModel.completePersonalDetailsStep()) {
+                                    navController.navigate(CalorieFitRoute.GoalSelection) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                         )
                     }
 
-                    composable(Routes.GOAL_SELECTION) {
+                    composable<CalorieFitRoute.GoalSelection> {
                         GoalSelectionScreen(
                             draft = draft,
-                            onBack = { navController.popBackStack() },
+                            onBack = {
+                                viewModel.onSetupStepBack(SetupStep.PERSONAL_DETAILS)
+                                navController.popBackStack()
+                            },
                             onGoalSelected = viewModel::updateWeightGoal,
                             onPaceSelected = viewModel::updateGoalPace,
                             onTargetWeightChanged = viewModel::updateTargetWeight,
-                            onNext = { navController.navigate(Routes.ACTIVITY_LEVEL) }
-                        )
-                    }
-
-                    composable(Routes.ACTIVITY_LEVEL) {
-                        ActivityLevelScreen(
-                            draft = draft,
-                            onBack = { navController.popBackStack() },
-                            onActivitySelected = viewModel::updateActivityLevel,
-                            onMacrosUpdated = viewModel::updateMacroDistribution,
-                            onCalculate = {
-                                if (viewModel.calculateFromDraft()) {
-                                    navController.navigate(Routes.RESULTS)
+                            onNext = {
+                                viewModel.completeGoalSelectionStep()
+                                navController.navigate(CalorieFitRoute.ActivityLevel) {
+                                    launchSingleTop = true
                                 }
                             }
                         )
                     }
 
-                    composable(Routes.RESULTS) {
+                    composable<CalorieFitRoute.ActivityLevel> {
+                        ActivityLevelScreen(
+                            draft = draft,
+                            onBack = {
+                                viewModel.onSetupStepBack(SetupStep.GOAL_SELECTION)
+                                navController.popBackStack()
+                            },
+                            onActivitySelected = viewModel::updateActivityLevel,
+                            onMacrosUpdated = viewModel::updateMacroDistribution,
+                            liveEstimatedCalories = setupProgress.liveEstimatedCalories,
+                            onCalculate = {
+                                if (viewModel.completeActivityLevelStep()) {
+                                    navController.navigate(CalorieFitRoute.Results) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    composable<CalorieFitRoute.Results> {
                         CalculationResultsScreen(
                             result = draft.calculationResult,
                             unitSystem = draft.unitSystem,
-                            onBack = { navController.popBackStack() },
+                            onBack = {
+                                viewModel.onSetupStepBack(SetupStep.ACTIVITY_LEVEL)
+                                navController.popBackStack()
+                            },
                             onSaveGoal = {
                                 viewModel.saveCalculatedGoal {
-                                    navController.navigate(Routes.HOME) {
+                                    navController.navigate(CalorieFitRoute.Home) {
                                         popUpTo(0) {
                                             inclusive = true
                                         }
@@ -321,12 +354,13 @@ fun CalorieFitNavGraph(
                                 }
                             },
                             onRecalculate = {
-                                navController.popBackStack(Routes.PERSONAL_DETAILS, inclusive = false)
+                                viewModel.onSetupStepBack(SetupStep.PERSONAL_DETAILS)
+                                navController.popBackStack<CalorieFitRoute.PersonalDetails>(inclusive = false)
                             }
                         )
                     }
 
-                    composable(Routes.BMI_CALCULATOR) {
+                    composable<CalorieFitRoute.BmiCalculator> {
                         BmiCalculatorScreen(
                             profile = userProfile,
                             onBack = { navController.popBackStack() },
@@ -338,14 +372,14 @@ fun CalorieFitNavGraph(
                                     weightKg = weightKg,
                                     recommendedGoal = recommendedGoal
                                 )
-                                navController.navigate(Routes.PERSONAL_DETAILS) {
+                                navController.navigate(CalorieFitRoute.PersonalDetails) {
                                     launchSingleTop = true
                                 }
                             }
                         )
                     }
 
-                    composable(Routes.HOME) {
+                    composable<CalorieFitRoute.Home> {
                         HomeDashboardScreen(
                             profile = userProfile,
                             todayTotals = todayTotals,
@@ -363,10 +397,12 @@ fun CalorieFitNavGraph(
                             onLiveCadenceChanged = viewModel::onLiveCadenceChanged,
                             onSetManualSteps = viewModel::setTodayManualSteps,
                             onUpdateWalkingPace = viewModel::updateWalkingPace,
-                            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                            onOpenSettings = { navController.navigate(CalorieFitRoute.Settings) },
                             onOpenCalculator = {
-                                viewModel.syncDraftFromProfile()
-                                navController.navigate(Routes.PERSONAL_DETAILS)
+                                viewModel.startSetupFlow()
+                                navController.navigate(CalorieFitRoute.PersonalDetails) {
+                                    launchSingleTop = true
+                                }
                             },
                             onQuickSaveFood = { mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
                                 viewModel.saveFoodEntry(
@@ -392,7 +428,7 @@ fun CalorieFitNavGraph(
                         )
                     }
 
-                    composable(Routes.DIARY) {
+                    composable<CalorieFitRoute.Diary> {
                         FoodDiaryScreen(
                             selectedDateIso = selectedDiaryDateIso,
                             entries = diaryEntries,
@@ -405,8 +441,8 @@ fun CalorieFitNavGraph(
                             foodCatalogResults = foodCatalogResults,
                             onFoodSearchQueryChanged = viewModel::updateFoodSearchQuery,
                             onBack = {
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(Routes.HOME) { inclusive = true }
+                                navController.navigate(CalorieFitRoute.Home) {
+                                    popUpTo<CalorieFitRoute.Home> { inclusive = true }
                                 }
                             },
                             onPreviousDay = { viewModel.changeDiaryDate(-1) },
@@ -436,7 +472,7 @@ fun CalorieFitNavGraph(
                         )
                     }
 
-                    composable(Routes.PROGRESS) {
+                    composable<CalorieFitRoute.Progress> {
                         ProgressTrackingScreen(
                             profile = userProfile,
                             allWeights = allWeights,
@@ -447,16 +483,16 @@ fun CalorieFitNavGraph(
                             todayBurnedCalories = todayStepBurn.netActiveCalories,
                             selectedRangeDays = progressRangeDays,
                             onBack = {
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(Routes.HOME) { inclusive = true }
+                                navController.navigate(CalorieFitRoute.Home) {
+                                    popUpTo<CalorieFitRoute.Home> { inclusive = true }
                                 }
                             },
                             onOpenDailySummary = {
                                 viewModel.setSummaryDate(DateUtils.todayIso())
-                                navController.navigate(Routes.DAILY_SUMMARY)
+                                navController.navigate(CalorieFitRoute.DailySummary)
                             },
                             onOpenBmiCalculator = {
-                                navController.navigate(Routes.BMI_CALCULATOR) {
+                                navController.navigate(CalorieFitRoute.BmiCalculator) {
                                     launchSingleTop = true
                                 }
                             },
@@ -469,7 +505,7 @@ fun CalorieFitNavGraph(
                         )
                     }
 
-                    composable(Routes.DAILY_SUMMARY) {
+                    composable<CalorieFitRoute.DailySummary> {
                         DailySummaryScreen(
                             selectedDateIso = selectedSummaryDateIso,
                             profile = userProfile,
@@ -485,25 +521,27 @@ fun CalorieFitNavGraph(
                             onSelectDate = viewModel::setSummaryDate,
                             onOpenDiaryForDate = { dateIso ->
                                 viewModel.setDiaryDate(dateIso)
-                                navController.navigate(Routes.DIARY) {
-                                    popUpTo(Routes.HOME) { saveState = true }
+                                navController.navigate(CalorieFitRoute.Diary) {
+                                    popUpTo<CalorieFitRoute.Home> { saveState = true }
                                     launchSingleTop = true
                                 }
                             }
                         )
                     }
 
-                    composable(Routes.SETTINGS) {
+                    composable<CalorieFitRoute.Settings> {
                         SettingsScreen(
                             profile = userProfile,
                             stepCounterManager = stepCounterManager,
                             onBack = { navController.popBackStack() },
                             onEditPersonalInfo = {
-                                viewModel.syncDraftFromProfile()
-                                navController.navigate(Routes.PERSONAL_DETAILS)
+                                viewModel.startSetupFlow()
+                                navController.navigate(CalorieFitRoute.PersonalDetails) {
+                                    launchSingleTop = true
+                                }
                             },
                             onOpenBmiCalculator = {
-                                navController.navigate(Routes.BMI_CALCULATOR) {
+                                navController.navigate(CalorieFitRoute.BmiCalculator) {
                                     launchSingleTop = true
                                 }
                             },
@@ -517,7 +555,7 @@ fun CalorieFitNavGraph(
                             onBuildExportCsv = viewModel::buildProgressCsvPayload,
                             onDeleteAllData = {
                                 viewModel.deleteAllData {
-                                    navController.navigate(Routes.ONBOARDING) {
+                                    navController.navigate(CalorieFitRoute.Welcome) {
                                         popUpTo(0) { inclusive = true }
                                     }
                                 }

@@ -22,22 +22,26 @@ import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserProfile
 import com.example.sensors.StepCounterManager
 import com.example.sensors.StepCounterService
+import com.example.sensors.StepTrackingCoordinator
 import com.example.ui.navigation.CalorieFitNavGraph
 import com.example.ui.theme.CalorieFitTheme
 import com.example.ui.viewmodel.CalorieFitViewModel
 import com.example.widget.CalorieFitWidgetConstants
 import com.example.widget.CalorieFitWidgetUpdater
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val app by lazy { application as CalorieFitApplication }
+    private val viewModel: CalorieFitViewModel by viewModels()
 
-    private val viewModel: CalorieFitViewModel by viewModels {
-        CalorieFitViewModel.Factory(app.repository, app.stepTrackingCoordinator)
-    }
+    @Inject
+    lateinit var stepCounterManager: StepCounterManager
 
-    private val stepCounterManager: StepCounterManager by lazy { app.stepCounterManager }
+    @Inject
+    lateinit var stepTrackingCoordinator: StepTrackingCoordinator
 
     private var requestedRoute by mutableStateOf<String?>(null)
 
@@ -101,13 +105,13 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.refreshTodayDate()
         CalorieFitWidgetUpdater.scheduleAsyncUpdate(this)
-        app.stepTrackingCoordinator.isActivityForeground = true
+        stepTrackingCoordinator.isActivityForeground = true
         syncStepTrackingState(viewModel.userProfile.value)
     }
 
     override fun onPause() {
         super.onPause()
-        app.stepTrackingCoordinator.onActivityPaused()
+        stepTrackingCoordinator.onActivityPaused()
     }
 
     private fun syncStepTrackingState(profile: UserProfile) {
@@ -115,11 +119,11 @@ class MainActivity : ComponentActivity() {
         if (profile.backgroundStepTrackingEnabled && stepCounterManager.hasBackgroundServicePermission()) {
             StepCounterService.start(this)
         } else {
-            if (app.stepTrackingCoordinator.isBackgroundServiceActive.value) {
+            if (stepTrackingCoordinator.isBackgroundServiceActive.value) {
                 StepCounterService.stop(this)
             }
             if (stepCounterManager.hasActivityPermission()) {
-                app.stepTrackingCoordinator.ensureSensorListening()
+                stepTrackingCoordinator.ensureSensorListening()
             }
         }
     }

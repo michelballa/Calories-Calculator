@@ -57,27 +57,36 @@ private val onboardingPages = listOf(
 )
 
 @Composable
-fun OnboardingScreen(
+fun WelcomeScreen(
     onGetStarted: () -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val pagerState = rememberPagerState(pageCount = { onboardingPages.size })
     val scope = rememberCoroutineScope()
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+            .testTag("welcome_screen"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 600.dp),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(
+                text = "Welcome to CalorieFit",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("welcome_title")
+            )
             TextButton(
                 onClick = onSkip,
                 modifier = Modifier.testTag("onboarding_skip_button")
@@ -172,4 +181,15 @@ fun OnboardingScreen(
             )
         }
     }
+}
+
+@Composable
+fun OnboardingScreen(
+    onGetStarted: () -> Unit,
+    onSkip: () -> Unit
+) {
+    WelcomeScreen(
+        onGetStarted = onGetStarted,
+        onSkip = onSkip
+    )
 }

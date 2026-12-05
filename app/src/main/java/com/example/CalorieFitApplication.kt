@@ -8,36 +8,26 @@ import com.example.notifications.ReminderScheduler
 import com.example.sensors.StepCounterManager
 import com.example.sensors.StepCounterService
 import com.example.sensors.StepTrackingCoordinator
-import com.example.widget.CalorieFitWidgetUpdater
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
+@HiltAndroidApp
 class CalorieFitApplication : Application() {
 
-    val database: CalorieFitDatabase by lazy {
-        CalorieFitDatabase.getInstance(this)
-    }
+    @Inject
+    lateinit var database: CalorieFitDatabase
 
-    val preferencesRepository: UserPreferencesRepository by lazy {
-        UserPreferencesRepository(this)
-    }
+    @Inject
+    lateinit var preferencesRepository: UserPreferencesRepository
 
-    val repository: CalorieFitRepository by lazy {
-        CalorieFitRepository(
-            foodEntryDao = database.foodEntryDao(),
-            weightEntryDao = database.weightEntryDao(),
-            stepsDao = database.stepsDao(),
-            preferencesRepository = preferencesRepository,
-            foodCatalogDao = database.foodCatalogDao(),
-            onWidgetDataChanged = { CalorieFitWidgetUpdater.scheduleAsyncUpdate(this) }
-        )
-    }
+    @Inject
+    lateinit var repository: CalorieFitRepository
 
-    val stepCounterManager: StepCounterManager by lazy {
-        StepCounterManager(this)
-    }
+    @Inject
+    lateinit var stepCounterManager: StepCounterManager
 
-    val stepTrackingCoordinator: StepTrackingCoordinator by lazy {
-        StepTrackingCoordinator(repository, stepCounterManager)
-    }
+    @Inject
+    lateinit var stepTrackingCoordinator: StepTrackingCoordinator
 
     override fun onCreate() {
         super.onCreate()

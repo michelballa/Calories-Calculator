@@ -1,12 +1,16 @@
 package com.example.widget
 
 import android.content.Context
-import com.example.CalorieFitApplication
 import com.example.data.local.CalorieFitDatabase
 import com.example.data.local.UserPreferencesRepository
+import com.example.data.repository.CalorieFitRepository
 import com.example.domain.calculator.StepCalorieCalculator
 import com.example.domain.model.UserProfile
 import com.example.util.DateUtils
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -71,13 +75,25 @@ object CalorieFitWidgetSnapshotLoader {
         )
     }
 
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface WidgetEntryPoint {
+        fun preferencesRepository(): UserPreferencesRepository
+        fun repository(): CalorieFitRepository
+    }
+
     suspend fun loadCurrent(context: Context): CalorieFitWidgetSnapshot = withContext(Dispatchers.IO) {
         val today = DateUtils.todayIso()
-        val app = context.applicationContext as? CalorieFitApplication
-        if (app != null) {
-            val profile = app.preferencesRepository.userProfile.first()
-            val consumed = app.repository.getCaloriesForDate(today)
-            val steps = app.repository.getStepsCountForDate(today)
+        val entryPoint = runCatching {
+            EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                WidgetEntryPoint::class.java
+            )
+        }.getOrNull()
+        if (entryPoint != null) {
+            val profile = entryPoint.repository().userProfile.first()
+            val consumed = entryPoint.repository().getCaloriesForDate(today)
+            val steps = entryPoint.repository().getStepsCountForDate(today)
             return@withContext computeSnapshot(
                 profile = profile,
                 consumedCalories = consumed,
@@ -88,7 +104,7 @@ object CalorieFitWidgetSnapshotLoader {
 
         val db = CalorieFitDatabase.getInstance(context)
         val prefs = UserPreferencesRepository(context)
-        val profile = prefs.userProfile.first()
+        val profile = db.userProfileDao().getProfile()?.toDomain() ?: prefs.userProfile.first()
         val consumed = db.foodEntryDao().getCaloriesForDate(today)
         val steps = db.stepsDao().getStepsForDate(today)?.steps ?: 0
         computeSnapshot(

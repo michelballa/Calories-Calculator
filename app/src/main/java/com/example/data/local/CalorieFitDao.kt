@@ -6,7 +6,15 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.TypeConverter
 import androidx.room.Update
+import com.example.domain.model.ActivityLevel
+import com.example.domain.model.BmrFormula
+import com.example.domain.model.GoalPace
 import com.example.domain.model.MealType
+import com.example.domain.model.Sex
+import com.example.domain.model.ThemeMode
+import com.example.domain.model.UnitSystem
+import com.example.domain.model.WalkingPace
+import com.example.domain.model.WeightGoal
 import kotlinx.coroutines.flow.Flow
 
 class CalorieFitConverters {
@@ -16,6 +24,62 @@ class CalorieFitConverters {
     @TypeConverter
     fun toMealType(value: String): MealType =
         runCatching { MealType.valueOf(value) }.getOrDefault(MealType.SNACKS)
+
+    @TypeConverter
+    fun fromThemeMode(value: ThemeMode): String = value.name
+
+    @TypeConverter
+    fun toThemeMode(value: String): ThemeMode =
+        runCatching { ThemeMode.valueOf(value) }.getOrDefault(ThemeMode.SYSTEM)
+
+    @TypeConverter
+    fun fromUnitSystem(value: UnitSystem): String = value.name
+
+    @TypeConverter
+    fun toUnitSystem(value: String): UnitSystem =
+        runCatching { UnitSystem.valueOf(value) }.getOrDefault(UnitSystem.METRIC)
+
+    @TypeConverter
+    fun fromSex(value: Sex): String = value.name
+
+    @TypeConverter
+    fun toSex(value: String): Sex =
+        runCatching { Sex.valueOf(value) }.getOrDefault(Sex.MALE)
+
+    @TypeConverter
+    fun fromActivityLevel(value: ActivityLevel): String = value.name
+
+    @TypeConverter
+    fun toActivityLevel(value: String): ActivityLevel =
+        runCatching { ActivityLevel.valueOf(value) }.getOrDefault(ActivityLevel.MODERATELY_ACTIVE)
+
+    @TypeConverter
+    fun fromWeightGoal(value: WeightGoal): String = value.name
+
+    @TypeConverter
+    fun toWeightGoal(value: String): WeightGoal =
+        runCatching { WeightGoal.valueOf(value) }.getOrDefault(WeightGoal.MAINTAIN)
+
+    @TypeConverter
+    fun fromGoalPace(value: GoalPace): String = value.name
+
+    @TypeConverter
+    fun toGoalPace(value: String): GoalPace =
+        runCatching { GoalPace.valueOf(value) }.getOrDefault(GoalPace.MODERATE)
+
+    @TypeConverter
+    fun fromBmrFormula(value: BmrFormula): String = value.name
+
+    @TypeConverter
+    fun toBmrFormula(value: String): BmrFormula =
+        runCatching { BmrFormula.valueOf(value) }.getOrDefault(BmrFormula.MIFFLIN_ST_JEOR)
+
+    @TypeConverter
+    fun fromWalkingPace(value: WalkingPace): String = value.name
+
+    @TypeConverter
+    fun toWalkingPace(value: String): WalkingPace =
+        runCatching { WalkingPace.valueOf(value) }.getOrDefault(WalkingPace.MODERATE)
 }
 
 data class DailyCalorieSummary(
@@ -33,6 +97,9 @@ data class DailyNutritionExportRow(
 
 @Dao
 interface FoodEntryDao {
+    @Query("SELECT * FROM food_entries ORDER BY dateIso DESC, createdAt DESC")
+    fun observeAllEntries(): Flow<List<FoodEntryEntity>>
+
     @Query("SELECT * FROM food_entries WHERE dateIso = :dateIso ORDER BY createdAt ASC")
     fun observeEntriesForDate(dateIso: String): Flow<List<FoodEntryEntity>>
 
@@ -90,10 +157,28 @@ interface WeightEntryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: WeightEntryEntity): Long
 
+    @Update
+    suspend fun update(entry: WeightEntryEntity)
+
     @Query("DELETE FROM weight_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
 
     @Query("DELETE FROM weight_entries")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface UserProfileDao {
+    @Query("SELECT * FROM user_profile WHERE id = :id LIMIT 1")
+    fun observeProfile(id: Int = UserProfileEntity.SINGLETON_ID): Flow<UserProfileEntity?>
+
+    @Query("SELECT * FROM user_profile WHERE id = :id LIMIT 1")
+    suspend fun getProfile(id: Int = UserProfileEntity.SINGLETON_ID): UserProfileEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(profile: UserProfileEntity)
+
+    @Query("DELETE FROM user_profile")
     suspend fun deleteAll()
 }
 

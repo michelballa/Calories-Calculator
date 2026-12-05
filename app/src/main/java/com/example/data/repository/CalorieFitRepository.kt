@@ -10,6 +10,8 @@ import com.example.data.local.FoodEntryDao
 import com.example.data.local.FoodEntryEntity
 import com.example.data.local.StepsDao
 import com.example.data.local.UserPreferencesRepository
+import com.example.data.local.UserProfileDao
+import com.example.data.local.UserProfileEntity
 import com.example.data.local.WeightEntryDao
 import com.example.data.local.WeightEntryEntity
 import com.example.domain.model.ThemeMode
@@ -18,6 +20,8 @@ import com.example.domain.model.UserProfile
 import com.example.domain.model.WalkingPace
 import com.example.util.DateUtils
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,10 +33,21 @@ class CalorieFitRepository(
     private val stepsDao: StepsDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val foodCatalogDao: FoodCatalogDao? = null,
+    private val userProfileDao: UserProfileDao? = null,
     private val onWidgetDataChanged: (() -> Unit)? = null
 ) {
     private val stepsMutex = Mutex()
-    val userProfile: Flow<UserProfile> = preferencesRepository.userProfile
+    private val profileMutex = Mutex()
+    val userProfile: Flow<UserProfile> = if (userProfileDao != null) {
+        combine(
+            userProfileDao.observeProfile(),
+            preferencesRepository.userProfile
+        ) { entity, prefsProfile ->
+            entity?.toDomain() ?: prefsProfile
+        }
+    } else {
+        preferencesRepository.userProfile
+    }
 
     val allCatalogFoods: Flow<List<FoodCatalogEntity>> =
         foodCatalogDao?.observeAllCatalogFoods() ?: flowOf(FoodCatalogSeed.buildSeedEntities())
@@ -194,17 +209,22 @@ class CalorieFitRepository(
     }
 
     suspend fun updateDailyStepGoal(goal: Int) {
-        preferencesRepository.updateDailyStepGoal(goal)
+        val normalized = goal.coerceIn(1000, 100_000)
+        preferencesRepository.updateDailyStepGoal(normalized)
+        syncUserProfileInRoom { it.copy(dailyStepGoal = normalized) }
         onWidgetDataChanged?.invoke()
     }
 
     suspend fun updateWalkingPace(pace: WalkingPace) {
         preferencesRepository.updateWalkingPace(pace)
+        syncUserProfileInRoom { it.copy(walkingPace = pace) }
         onWidgetDataChanged?.invoke()
     }
 
-    suspend fun updateBackgroundStepTracking(enabled: Boolean) =
+    suspend fun updateBackgroundStepTracking(enabled: Boolean) {
         preferencesRepository.updateBackgroundStepTracking(enabled)
+        syncUserProfileInRoom { it.copy(backgroundStepTrackingEnabled = enabled) }
+    }
 
     suspend fun getCaloriesForDate(dateIso: String): Int =
         foodEntryDao.getCaloriesForDate(dateIso)
@@ -235,6 +255,7 @@ class CalorieFitRepository(
         )
         if (dateIso >= DateUtils.todayIso()) {
             preferencesRepository.updateCurrentWeightKg(weightKg)
+            syncUserProfileInRoom { it.copy(currentWeightKg = weightKg) }
         }
     }
 
@@ -243,6 +264,26 @@ class CalorieFitRepository(
 
     suspend fun saveGoalConfiguration(profile: UserProfile, logInitialWeightIfEmpty: Boolean = true) {
         preferencesRepository.saveGoalConfiguration(profile)
+        syncUserProfileInRoom { current ->
+            current.copy(
+                hasCompletedOnboarding = true,
+                hasConfiguredGoal = true,
+                sex = profile.sex,
+                age = profile.age,
+                heightCm = profile.heightCm,
+                currentWeightKg = profile.currentWeightKg,
+                targetWeightKg = profile.targetWeightKg,
+                bodyFatPercent = profile.bodyFatPercent,
+                activityLevel = profile.activityLevel,
+                weightGoal = profile.weightGoal,
+                goalPace = profile.goalPace,
+                formula = profile.formula,
+                macroDistribution = profile.macroDistribution,
+                savedBmr = profile.savedBmr,
+                savedTdee = profile.savedTdee,
+                savedCalorieTarget = profile.savedCalorieTarget
+            )
+        }
         if (logInitialWeightIfEmpty) {
             weightEntryDao.insert(
                 WeightEntryEntity(
@@ -255,20 +296,68 @@ class CalorieFitRepository(
         onWidgetDataChanged?.invoke()
     }
 
-    suspend fun setOnboardingCompleted(completed: Boolean) =
+    suspend fun saveSetupDraftProgress(
+        sex: com.example.domain.model.Sex,
+        unitSystem: UnitSystem,
+        age: Int,
+        heightCm: Double,
+        currentWeightKg: Double,
+        targetWeightKg: Double?,
+        weightGoal: com.example.domain.model.WeightGoal,
+        goalPace: com.example.domain.model.GoalPace,
+        activityLevel: com.example.domain.model.ActivityLevel,
+        formula: com.example.domain.model.BmrFormula,
+        bodyFatPercent: Double?,
+        macroDistribution: com.example.domain.model.MacroDistribution
+    ) {
+        syncUserProfileInRoom { current ->
+            current.copy(
+                sex = sex,
+                unitSystem = unitSystem,
+                age = age,
+                heightCm = heightCm,
+                currentWeightKg = currentWeightKg,
+                targetWeightKg = targetWeightKg,
+                weightGoal = weightGoal,
+                goalPace = goalPace,
+                activityLevel = activityLevel,
+                formula = formula,
+                bodyFatPercent = bodyFatPercent,
+                macroDistribution = macroDistribution
+            )
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
         preferencesRepository.setOnboardingCompleted(completed)
+        syncUserProfileInRoom { it.copy(hasCompletedOnboarding = completed) }
+    }
 
-    suspend fun updateThemeMode(mode: ThemeMode) =
+    suspend fun updateThemeMode(mode: ThemeMode) {
         preferencesRepository.updateThemeMode(mode)
+        syncUserProfileInRoom { it.copy(themeMode = mode) }
+    }
 
-    suspend fun updateUnitSystem(unitSystem: UnitSystem) =
+    suspend fun updateUnitSystem(unitSystem: UnitSystem) {
         preferencesRepository.updateUnitSystem(unitSystem)
+        syncUserProfileInRoom { it.copy(unitSystem = unitSystem) }
+    }
 
-    suspend fun updateTargetWeightKg(targetWeightKg: Double?) =
+    suspend fun updateTargetWeightKg(targetWeightKg: Double?) {
         preferencesRepository.updateTargetWeightKg(targetWeightKg)
+        syncUserProfileInRoom { it.copy(targetWeightKg = targetWeightKg) }
+    }
 
-    suspend fun updateReminders(enabled: Boolean, hour: Int = 9, minute: Int = 0) =
+    suspend fun updateReminders(enabled: Boolean, hour: Int = 9, minute: Int = 0) {
         preferencesRepository.updateReminders(enabled, hour, minute)
+        syncUserProfileInRoom {
+            it.copy(
+                remindersEnabled = enabled,
+                reminderHour = hour,
+                reminderMinute = minute
+            )
+        }
+    }
 
     suspend fun getAllDailyNutritionForExport(): List<DailyNutritionExportRow> =
         foodEntryDao.getAllDailyNutrition()
@@ -284,7 +373,16 @@ class CalorieFitRepository(
         weightEntryDao.deleteAll()
         stepsDao.deleteAll()
         foodCatalogDao?.deleteCustomFoods()
+        userProfileDao?.deleteAll()
         preferencesRepository.clearAll()
         onWidgetDataChanged?.invoke()
+    }
+
+    private suspend fun syncUserProfileInRoom(transform: (UserProfile) -> UserProfile) {
+        val dao = userProfileDao ?: return
+        profileMutex.withLock {
+            val base = dao.getProfile()?.toDomain() ?: preferencesRepository.userProfile.first()
+            dao.upsert(UserProfileEntity.fromDomain(transform(base)))
+        }
     }
 }

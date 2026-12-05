@@ -35,6 +35,8 @@ import com.example.domain.model.WalkingPace
 import com.example.domain.model.WeightGoal
 import com.example.sensors.StepTrackingCoordinator
 import com.example.util.DateUtils
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -94,8 +96,28 @@ data class CalculatorDraftState(
     val calculationResult: CalorieCalculationResult? = null
 )
 
+enum class SetupStep(val stepNumber: Int, val label: String) {
+    WELCOME(0, "Welcome"),
+    PERSONAL_DETAILS(1, "Personal Details"),
+    GOAL_SELECTION(2, "Goal Selection"),
+    ACTIVITY_LEVEL(3, "Activity Level"),
+    RESULTS(4, "Results"),
+    COMPLETED(5, "Completed")
+}
+
+data class SetupProgressState(
+    val currentStep: SetupStep = SetupStep.WELCOME,
+    val completedSteps: Set<SetupStep> = emptySet(),
+    val isPersonalDetailsCompleted: Boolean = false,
+    val isGoalSelectionCompleted: Boolean = false,
+    val isActivityLevelCompleted: Boolean = false,
+    val progressFraction: Float = 0f,
+    val liveEstimatedCalories: Int? = null
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
-class CalorieFitViewModel(
+@HiltViewModel
+class CalorieFitViewModel @Inject constructor(
     private val repository: CalorieFitRepository,
     private val stepTrackingCoordinator: StepTrackingCoordinator? = null,
     private val foodPhotoAnalyzer: FoodPhotoCalorieAnalyzer = FirebaseFoodPhotoCalorieAnalyzer()
@@ -117,6 +139,35 @@ class CalorieFitViewModel(
 
     private val _calculatorDraft = MutableStateFlow(CalculatorDraftState())
     val calculatorDraft: StateFlow<CalculatorDraftState> = _calculatorDraft.asStateFlow()
+
+    private val _setupStep = MutableStateFlow(SetupStep.WELCOME)
+    private val _completedSetupSteps = MutableStateFlow<Set<SetupStep>>(emptySet())
+
+    val setupProgress: StateFlow<SetupProgressState> = combine(
+        _setupStep,
+        _completedSetupSteps,
+        _calculatorDraft
+    ) { step, completed, draft ->
+        val previewCalories = computeDraftCaloriePreview(draft)
+        val completedWizardCount = listOf(
+            SetupStep.PERSONAL_DETAILS,
+            SetupStep.GOAL_SELECTION,
+            SetupStep.ACTIVITY_LEVEL
+        ).count { it in completed }
+        SetupProgressState(
+            currentStep = step,
+            completedSteps = completed,
+            isPersonalDetailsCompleted = SetupStep.PERSONAL_DETAILS in completed,
+            isGoalSelectionCompleted = SetupStep.GOAL_SELECTION in completed,
+            isActivityLevelCompleted = SetupStep.ACTIVITY_LEVEL in completed,
+            progressFraction = (completedWizardCount / 3f).coerceIn(0f, 1f),
+            liveEstimatedCalories = previewCalories
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SetupProgressState()
+    )
 
     private val todayIsoFlow = MutableStateFlow(DateUtils.todayIso())
 
@@ -287,7 +338,21 @@ class CalorieFitViewModel(
         )
     }
 
+    fun startSetupFlow() {
+        syncDraftFromProfile()
+        _completedSetupSteps.update { it + SetupStep.WELCOME }
+        _setupStep.value = SetupStep.PERSONAL_DETAILS
+    }
+
+    fun onSetupStepBack(previousStep: SetupStep) {
+        _setupStep.value = previousStep
+    }
+
     fun markOnboardingCompleted() {
+        _completedSetupSteps.update {
+            it + SetupStep.WELCOME
+        }
+        _setupStep.value = SetupStep.COMPLETED
         viewModelScope.launch {
             repository.setOnboardingCompleted(true)
         }
@@ -470,6 +535,86 @@ class CalorieFitViewModel(
 
         _calculatorDraft.update { it.copy(personalDetailsError = null) }
         return true
+    }
+
+    fun completePersonalDetailsStep(): Boolean {
+        if (!validatePersonalDetails()) return false
+        _completedSetupSteps.update { it + SetupStep.WELCOME + SetupStep.PERSONAL_DETAILS }
+        _setupStep.value = SetupStep.GOAL_SELECTION
+        persistDraftProgress()
+        return true
+    }
+
+    fun completeGoalSelectionStep() {
+        _completedSetupSteps.update { it + SetupStep.GOAL_SELECTION }
+        _setupStep.value = SetupStep.ACTIVITY_LEVEL
+        persistDraftProgress()
+    }
+
+    fun completeActivityLevelStep(): Boolean {
+        if (!calculateFromDraft()) return false
+        _completedSetupSteps.update { it + SetupStep.ACTIVITY_LEVEL }
+        _setupStep.value = SetupStep.RESULTS
+        persistDraftProgress()
+        return true
+    }
+
+    private fun persistDraftProgress() {
+        val draft = _calculatorDraft.value
+        val age = draft.ageText.toIntOrNull() ?: return
+        val heightCm = parseDraftHeightCm(draft) ?: return
+        val weightKg = parseDraftWeightKg(draft) ?: return
+        val targetWeightKg = parseDraftTargetWeightKg(draft)
+        val bodyFat = draft.bodyFatText.toDoubleOrNull()
+        viewModelScope.launch {
+            repository.saveSetupDraftProgress(
+                sex = draft.sex,
+                unitSystem = draft.unitSystem,
+                age = age,
+                heightCm = heightCm,
+                currentWeightKg = weightKg,
+                targetWeightKg = targetWeightKg,
+                weightGoal = draft.weightGoal,
+                goalPace = draft.goalPace,
+                activityLevel = draft.activityLevel,
+                formula = draft.formula,
+                bodyFatPercent = bodyFat,
+                macroDistribution = MacroDistribution(
+                    proteinPercent = draft.proteinPercent,
+                    carbsPercent = draft.carbsPercent,
+                    fatPercent = draft.fatPercent
+                )
+            )
+        }
+    }
+
+    private fun computeDraftCaloriePreview(draft: CalculatorDraftState): Int? {
+        val age = draft.ageText.toIntOrNull() ?: return null
+        val heightCm = parseDraftHeightCm(draft) ?: return null
+        val weightKg = parseDraftWeightKg(draft) ?: return null
+        val targetWeightKg = parseDraftTargetWeightKg(draft)
+        val macroSum = draft.proteinPercent + draft.carbsPercent + draft.fatPercent
+        val macros = if (macroSum == 100) {
+            MacroDistribution(draft.proteinPercent, draft.carbsPercent, draft.fatPercent)
+        } else {
+            MacroDistribution()
+        }
+        val input = CalculatorInput(
+            sex = draft.sex,
+            age = age,
+            heightCm = heightCm,
+            weightKg = weightKg,
+            targetWeightKg = targetWeightKg,
+            activityLevel = draft.activityLevel,
+            weightGoal = draft.weightGoal,
+            goalPace = draft.goalPace,
+            formula = draft.formula,
+            bodyFatPercent = draft.bodyFatText.toDoubleOrNull(),
+            macroDistribution = macros
+        )
+        return (CalorieCalculator.calculate(input) as? CalorieCalculator.CalculationOutcome.Success)
+            ?.result
+            ?.dailyCalorieTarget
     }
 
     fun calculateFromDraft(): Boolean {

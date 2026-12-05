@@ -15,13 +15,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.example.CalorieFitApplication
 import com.example.MainActivity
 import com.example.R
+import com.example.data.repository.CalorieFitRepository
 import com.example.domain.calculator.StepCalorieCalculator
 import com.example.domain.model.UnitSystem
 import com.example.domain.model.UserProfile
 import com.example.util.DateUtils
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,9 +36,20 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import java.util.Locale
+import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@AndroidEntryPoint
 class StepCounterService : Service() {
+
+    @Inject
+    lateinit var repository: CalorieFitRepository
+
+    @Inject
+    lateinit var stepCounterManager: StepCounterManager
+
+    @Inject
+    lateinit var stepTrackingCoordinator: StepTrackingCoordinator
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var notificationJob: Job? = null
@@ -45,15 +57,13 @@ class StepCounterService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val app = application as CalorieFitApplication
-        val coordinator = app.stepTrackingCoordinator
-        val stepCounterManager = app.stepCounterManager
+        val coordinator = stepTrackingCoordinator
 
         if (intent?.action == ACTION_STOP) {
             val disablePref = intent.getBooleanExtra(EXTRA_DISABLE_PREF, false)
             if (disablePref) {
                 CoroutineScope(Dispatchers.IO).launch {
-                    app.repository.updateBackgroundStepTracking(false)
+                    repository.updateBackgroundStepTracking(false)
                 }
             }
             coordinator.setBackgroundServiceActive(false)
@@ -110,12 +120,12 @@ class StepCounterService : Service() {
 
         coordinator.setBackgroundServiceActive(true)
         coordinator.ensureSensorListening()
-        startNotificationUpdates(app)
+        startNotificationUpdates()
 
         return START_STICKY
     }
 
-    private fun startNotificationUpdates(app: CalorieFitApplication) {
+    private fun startNotificationUpdates() {
         notificationJob?.cancel()
         notificationJob = serviceScope.launch {
             val todayTicker = flow {
@@ -126,13 +136,13 @@ class StepCounterService : Service() {
             }.distinctUntilChanged()
 
             val todayStepsFlow = todayTicker.flatMapLatest { dateIso ->
-                app.repository.observeStepsForDate(dateIso)
+                repository.observeStepsForDate(dateIso)
             }
 
             combine(
                 todayStepsFlow,
-                app.repository.userProfile,
-                app.stepTrackingCoordinator.liveCadenceSpm
+                repository.userProfile,
+                stepTrackingCoordinator.liveCadenceSpm
             ) { stepsEntity, profile, cadence ->
                 Triple(stepsEntity?.steps ?: 0, profile, cadence)
             }.collect { (steps, profile, cadence) ->
@@ -215,11 +225,10 @@ class StepCounterService : Service() {
     override fun onDestroy() {
         notificationJob?.cancel()
         serviceScope.cancel()
-        val app = application as? CalorieFitApplication
-        app?.stepTrackingCoordinator?.let { coordinator ->
-            coordinator.setBackgroundServiceActive(false)
-            if (!coordinator.isActivityForeground) {
-                coordinator.stopSensorListening()
+        if (::stepTrackingCoordinator.isInitialized) {
+            stepTrackingCoordinator.setBackgroundServiceActive(false)
+            if (!stepTrackingCoordinator.isActivityForeground) {
+                stepTrackingCoordinator.stopSensorListening()
             }
         }
         super.onDestroy()

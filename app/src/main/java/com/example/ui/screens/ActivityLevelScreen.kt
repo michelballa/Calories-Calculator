@@ -62,7 +62,8 @@ fun ActivityLevelScreen(
     onBack: () -> Unit,
     onActivitySelected: (ActivityLevel) -> Unit,
     onMacrosUpdated: (protein: Int, carbs: Int, fat: Int) -> Unit,
-    onCalculate: () -> Unit
+    onCalculate: () -> Unit,
+    liveEstimatedCalories: Int? = null
 ) {
     var showMacroCustomization by remember { mutableStateOf(false) }
     val macroSum = draft.proteinPercent + draft.carbsPercent + draft.fatPercent
@@ -95,6 +96,23 @@ fun ActivityLevelScreen(
                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground
             )
+
+            if (liveEstimatedCalories != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = semantic.brandSoftBg,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("activity_live_calorie_preview")
+                ) {
+                    Text(
+                        text = "Estimated daily target from your details: $liveEstimatedCalories kcal",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = semantic.onBrandSoftBg,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
 
             ActivityLevel.entries.forEach { level ->
                 val selected = draft.activityLevel == level

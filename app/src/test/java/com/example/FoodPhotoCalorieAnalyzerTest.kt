@@ -172,59 +172,61 @@ class FoodPhotoCalorieAnalyzerTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, CalorieFitDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
             .build()
         val viewModelStore = ViewModelStore()
         try {
-            runTest(testDispatcher) {
-                val repository = CalorieFitRepository(
-                    foodEntryDao = database.foodEntryDao(),
-                    weightEntryDao = database.weightEntryDao(),
-                    stepsDao = database.stepsDao(),
-                    preferencesRepository = UserPreferencesRepository(context),
-                    foodCatalogDao = database.foodCatalogDao()
-                )
-                val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
-                var shouldFail = false
-                val fakeAnalyzer = object : FoodPhotoCalorieAnalyzer {
-                    override suspend fun analyzeFoodPhoto(bitmap: Bitmap): FoodPhotoAnalysisResult {
-                        if (shouldFail) {
-                            throw IllegalStateException("Network connection lost during AI scan")
-                        }
-                        return sampleResult()
+            val repository = CalorieFitRepository(
+                foodEntryDao = database.foodEntryDao(),
+                weightEntryDao = database.weightEntryDao(),
+                stepsDao = database.stepsDao(),
+                preferencesRepository = UserPreferencesRepository(context),
+                foodCatalogDao = database.foodCatalogDao(),
+                userProfileDao = database.userProfileDao()
+            )
+            val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+            var shouldFail = false
+            val fakeAnalyzer = object : FoodPhotoCalorieAnalyzer {
+                override suspend fun analyzeFoodPhoto(bitmap: Bitmap): FoodPhotoAnalysisResult {
+                    if (shouldFail) {
+                        throw IllegalStateException("Network connection lost during AI scan")
                     }
+                    return sampleResult()
                 }
-
-                val factory = CalorieFitViewModel.Factory(
-                    repository = repository,
-                    stepTrackingCoordinator = null,
-                    foodPhotoAnalyzer = fakeAnalyzer
-                )
-                val viewModel = ViewModelProvider(viewModelStore, factory)[CalorieFitViewModel::class.java]
-                advanceUntilIdle()
-                assertEquals(FoodPhotoAnalysisUiState.Idle, viewModel.foodPhotoState.value)
-
-                viewModel.analyzeFoodPhoto(bitmap)
-                advanceUntilIdle()
-
-                val successState = viewModel.foodPhotoState.value as FoodPhotoAnalysisUiState.Success
-                assertEquals("Chicken Avocado Salad", successState.scaledResult.dishName)
-                assertEquals(600, successState.scaledResult.estimatedCalories)
-
-                viewModel.updateAnalyzedPortionMultiplier(0.5)
-                val scaledState = viewModel.foodPhotoState.value as FoodPhotoAnalysisUiState.Success
-                assertEquals(300, scaledState.scaledResult.estimatedCalories)
-
-                shouldFail = true
-                viewModel.analyzeFoodPhoto(bitmap)
-                advanceUntilIdle()
-                val errorState = viewModel.foodPhotoState.value as FoodPhotoAnalysisUiState.Error
-                assertTrue(errorState.message.contains("Network connection lost"))
-
-                viewModel.clearFoodPhotoAnalysis()
-                assertEquals(FoodPhotoAnalysisUiState.Idle, viewModel.foodPhotoState.value)
             }
+
+            val factory = CalorieFitViewModel.Factory(
+                repository = repository,
+                stepTrackingCoordinator = null,
+                foodPhotoAnalyzer = fakeAnalyzer
+            )
+            val viewModel = ViewModelProvider(viewModelStore, factory)[CalorieFitViewModel::class.java]
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(FoodPhotoAnalysisUiState.Idle, viewModel.foodPhotoState.value)
+
+            viewModel.analyzeFoodPhoto(bitmap)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val successState = viewModel.foodPhotoState.value as FoodPhotoAnalysisUiState.Success
+            assertEquals("Chicken Avocado Salad", successState.scaledResult.dishName)
+            assertEquals(600, successState.scaledResult.estimatedCalories)
+
+            viewModel.updateAnalyzedPortionMultiplier(0.5)
+            val scaledState = viewModel.foodPhotoState.value as FoodPhotoAnalysisUiState.Success
+            assertEquals(300, scaledState.scaledResult.estimatedCalories)
+
+            shouldFail = true
+            viewModel.analyzeFoodPhoto(bitmap)
+            testDispatcher.scheduler.advanceUntilIdle()
+            val errorState = viewModel.foodPhotoState.value as FoodPhotoAnalysisUiState.Error
+            assertTrue(errorState.message.contains("Network connection lost"))
+
+            viewModel.clearFoodPhotoAnalysis()
+            assertEquals(FoodPhotoAnalysisUiState.Idle, viewModel.foodPhotoState.value)
         } finally {
             viewModelStore.clear()
+            testDispatcher.scheduler.advanceUntilIdle()
             database.close()
             Dispatchers.resetMain()
         }

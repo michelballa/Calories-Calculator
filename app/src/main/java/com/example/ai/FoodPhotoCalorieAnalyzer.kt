@@ -19,6 +19,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -206,7 +207,7 @@ object FoodPhotoAnalysisParser {
     }
 }
 
-class FirebaseFoodPhotoCalorieAnalyzer : FoodPhotoCalorieAnalyzer {
+class FirebaseFoodPhotoCalorieAnalyzer @Inject constructor() : FoodPhotoCalorieAnalyzer {
 
     private val detectedItemSchema = Schema.obj(
         properties = mapOf(

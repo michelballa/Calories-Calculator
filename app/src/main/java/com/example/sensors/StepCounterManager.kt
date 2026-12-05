@@ -122,14 +122,14 @@ class StepCounterManager(private val context: Context) {
     private val sensorManager: SensorManager? =
         context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
 
-    private val stepCounterSensor: Sensor? =
-        sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+    private val stepCounterSensor: Sensor?
+        get() = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
 
-    private val stepDetectorSensor: Sensor? =
-        sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+    private val stepDetectorSensor: Sensor?
+        get() = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
 
-    private val accelerometerSensor: Sensor? =
-        sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    private val accelerometerSensor: Sensor?
+        get() = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
     val activeSource: StepSensorSource
         get() = when {
