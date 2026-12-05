@@ -61,6 +61,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +85,7 @@ import com.example.ui.theme.CalorieFitTheme
 import com.example.ui.viewmodel.FoodPhotoAnalysisUiState
 import com.example.util.FoodPhotoUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -132,9 +134,9 @@ fun FoodPhotoScannerSheet(
     var mealType by remember(editingEntry, initialMealType) {
         mutableStateOf(editingEntry?.mealType ?: initialMealType)
     }
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var cameraPermissionMessage by remember { mutableStateOf<String?>(null) }
-    var didAutoTrigger by remember(autoTrigger) { mutableStateOf(false) }
+    var didAutoTrigger by rememberSaveable(autoTrigger) { mutableStateOf(false) }
 
     // Portion multiplier when reviewing an existing entry or adjusting a WHO catalog recommendation
     val baseCatalogItem = if (editingEntry == null) initialCatalogSelection?.first else null
@@ -154,6 +156,10 @@ fun FoodPhotoScannerSheet(
         coroutineScope.launch {
             val bitmap = withContext(Dispatchers.IO) {
                 FoodPhotoUtils.decodeScaledBitmap(context, uri, maxDimensionPx = 1024)
+                    ?: run {
+                        delay(150)
+                        FoodPhotoUtils.decodeScaledBitmap(context, uri, maxDimensionPx = 1024)
+                    }
             }
             if (bitmap != null) {
                 onAnalyzePhoto(bitmap)
@@ -168,8 +174,12 @@ fun FoodPhotoScannerSheet(
     ) { captured ->
         val uri = pendingCameraUri
         pendingCameraUri = null
-        if (captured && uri != null) {
-            decodeAndAnalyze(uri)
+        if (captured) {
+            if (uri != null) {
+                decodeAndAnalyze(uri)
+            } else {
+                onPhotoError(null, "Could not read that food image. Please take a new photo.")
+            }
         }
     }
 

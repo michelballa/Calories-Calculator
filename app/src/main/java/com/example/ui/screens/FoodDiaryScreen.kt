@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,9 +109,9 @@ fun FoodDiaryScreen(
     onClearFoodPhotoAnalysis: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-    var sheetVisible by remember { mutableStateOf(false) }
-    var scannerAutoTrigger by remember { mutableStateOf(ScannerAutoTrigger.NONE) }
-    var sheetMealType by remember { mutableStateOf(MealType.BREAKFAST) }
+    var sheetVisible by rememberSaveable { mutableStateOf(false) }
+    var scannerAutoTrigger by rememberSaveable { mutableStateOf(ScannerAutoTrigger.NONE) }
+    var sheetMealType by rememberSaveable { mutableStateOf(MealType.BREAKFAST) }
     var editingEntry by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var sheetInitialCatalogSelection by remember { mutableStateOf<Pair<FoodCatalogEntity, Double>?>(null) }
     var recommendationFocus by remember { mutableStateOf(RecommendationFocus.BEST_MATCH) }

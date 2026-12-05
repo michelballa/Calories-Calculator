@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,9 +108,9 @@ fun HomeDashboardScreen(
     onClearFoodPhotoAnalysis: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-    var showScannerSheet by remember { mutableStateOf(false) }
-    var scannerAutoTrigger by remember { mutableStateOf(ScannerAutoTrigger.NONE) }
-    var quickAddMealType by remember { mutableStateOf(MealType.BREAKFAST) }
+    var showScannerSheet by rememberSaveable { mutableStateOf(false) }
+    var scannerAutoTrigger by rememberSaveable { mutableStateOf(ScannerAutoTrigger.NONE) }
+    var quickAddMealType by rememberSaveable { mutableStateOf(MealType.BREAKFAST) }
     val semantic = CalorieFitTheme.colors
 
     val targetCalories = profile.savedCalorieTarget
