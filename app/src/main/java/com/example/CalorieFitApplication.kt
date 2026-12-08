@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Application
+import com.example.ai.ensureFirebaseAppInitialized
 import com.example.data.local.CalorieFitDatabase
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.repository.CalorieFitRepository
@@ -31,6 +32,7 @@ class CalorieFitApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ensureFirebaseAppInitialized(this)
         ReminderScheduler.ensureChannel(this)
         StepCounterService.ensureChannel(this)
     }

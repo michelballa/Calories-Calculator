@@ -1,10 +1,13 @@
 package com.example.ai
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.Schema
@@ -207,7 +210,28 @@ object FoodPhotoAnalysisParser {
     }
 }
 
-class FirebaseFoodPhotoCalorieAnalyzer @Inject constructor() : FoodPhotoCalorieAnalyzer {
+class FirebaseFoodPhotoCalorieAnalyzer : FoodPhotoCalorieAnalyzer {
+
+    private val appContext: Context?
+
+    @Inject
+    constructor(@ApplicationContext context: Context) {
+        this.appContext = context.applicationContext ?: context
+    }
+
+    constructor() {
+        this.appContext = null
+    }
+
+    private fun ensureFirebaseReady() {
+        val context = appContext ?: return
+        val app = ensureFirebaseAppInitialized(context)
+        if (app == null && FirebaseApp.getApps(context).isEmpty()) {
+            throw IllegalStateException(
+                "Firebase is not configured for this build. Please verify Firebase configuration resources and try again."
+            )
+        }
+    }
 
     private val detectedItemSchema = Schema.obj(
         properties = mapOf(
@@ -263,6 +287,7 @@ class FirebaseFoodPhotoCalorieAnalyzer @Inject constructor() : FoodPhotoCalorieA
     }
 
     private val primaryModel: GenerativeModel by lazy {
+        ensureFirebaseReady()
         Firebase.ai.generativeModel(
             modelName = "gemini-4-hydrogen",
             generationConfig = buildGenerationConfig(ThinkingLevel.LOW),
@@ -271,6 +296,7 @@ class FirebaseFoodPhotoCalorieAnalyzer @Inject constructor() : FoodPhotoCalorieA
     }
 
     private val fallbackModel: GenerativeModel by lazy {
+        ensureFirebaseReady()
         Firebase.ai.generativeModel(
             modelName = "gemini-3.5-flash-lite",
             generationConfig = buildGenerationConfig(ThinkingLevel.MINIMAL),
@@ -279,6 +305,7 @@ class FirebaseFoodPhotoCalorieAnalyzer @Inject constructor() : FoodPhotoCalorieA
     }
 
     override suspend fun analyzeFoodPhoto(bitmap: Bitmap): FoodPhotoAnalysisResult {
+        ensureFirebaseReady()
         val prompt = content {
             image(bitmap)
             text(
