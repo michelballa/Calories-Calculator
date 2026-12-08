@@ -106,7 +106,6 @@ fun CalorieFitNavGraph(
     val summaryFoodEntries by viewModel.summaryFoodEntries.collectAsStateWithLifecycle()
     val summaryTotals by viewModel.summaryTotals.collectAsStateWithLifecycle()
     val summaryStepBurn by viewModel.summaryStepBurn.collectAsStateWithLifecycle()
-    val foodPhotoState by viewModel.foodPhotoState.collectAsStateWithLifecycle()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -384,6 +383,7 @@ fun CalorieFitNavGraph(
                             profile = userProfile,
                             todayTotals = todayTotals,
                             recentFoods = recentFoods,
+                            allCatalogFoods = allCatalogFoods,
                             foodSearchQuery = foodSearchQuery,
                             foodCatalogResults = foodCatalogResults,
                             onFoodSearchQueryChanged = viewModel::updateFoodSearchQuery,
@@ -419,11 +419,6 @@ fun CalorieFitNavGraph(
                                     catalogServingGrams = catalogServingGrams
                                 )
                             },
-                            photoAnalysisState = foodPhotoState,
-                            onAnalyzeFoodPhoto = viewModel::analyzeFoodPhoto,
-                            onPortionMultiplierChanged = viewModel::updateAnalyzedPortionMultiplier,
-                            onFoodPhotoError = viewModel::setFoodPhotoError,
-                            onClearFoodPhotoAnalysis = viewModel::clearFoodPhotoAnalysis,
                             contentPadding = innerPadding
                         )
                     }
@@ -463,11 +458,6 @@ fun CalorieFitNavGraph(
                                 )
                             },
                             onDeleteFood = viewModel::deleteFoodEntry,
-                            photoAnalysisState = foodPhotoState,
-                            onAnalyzeFoodPhoto = viewModel::analyzeFoodPhoto,
-                            onPortionMultiplierChanged = viewModel::updateAnalyzedPortionMultiplier,
-                            onFoodPhotoError = viewModel::setFoodPhotoError,
-                            onClearFoodPhotoAnalysis = viewModel::clearFoodPhotoAnalysis,
                             contentPadding = innerPadding
                         )
                     }

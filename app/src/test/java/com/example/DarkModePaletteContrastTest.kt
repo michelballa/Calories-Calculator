@@ -249,9 +249,9 @@ class DarkModePaletteContrastTest {
             .performScrollToNode(hasTestTag("home_steps_card"))
         composeRule.onNodeWithTag("home_steps_card").assertIsDisplayed()
         composeRule.onNodeWithTag("home_lazy_column")
-            .performScrollToNode(hasTestTag("home_scan_food_button"))
-        composeRule.onNodeWithTag("home_scan_food_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_pick_photo_button").assertIsDisplayed()
+            .performScrollToNode(hasTestTag("home_add_food_button"))
+        composeRule.onNodeWithTag("home_add_food_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_add_food_button").assertIsDisplayed()
     }
 
     @Test
@@ -311,8 +311,7 @@ class DarkModePaletteContrastTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("diary_scan_food_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("diary_pick_photo_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("diary_add_food_button").assertIsDisplayed()
         composeRule.onNodeWithTag("diary_who_recommendations_card").assertIsDisplayed()
     }
 }

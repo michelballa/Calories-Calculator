@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,10 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,18 +22,16 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,12 +58,10 @@ import com.example.domain.model.MealType
 import com.example.domain.model.UserProfile
 import com.example.ui.components.CalorieFitCard
 import com.example.ui.components.CalorieFitPrimaryButton
-import com.example.ui.components.FoodPhotoScannerSheet
-import com.example.ui.components.ScannerAutoTrigger
+import com.example.ui.components.ManualFoodEntrySheet
 import com.example.ui.components.WhoMacroRecommendationsCard
 import com.example.ui.components.formatCalories
 import com.example.ui.theme.CalorieFitTheme
-import com.example.ui.viewmodel.FoodPhotoAnalysisUiState
 import com.example.util.DateUtils
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -102,15 +95,9 @@ fun FoodDiaryScreen(
         catalogServingGrams: Double
     ) -> Unit,
     onDeleteFood: (Long) -> Unit,
-    photoAnalysisState: FoodPhotoAnalysisUiState = FoodPhotoAnalysisUiState.Idle,
-    onAnalyzeFoodPhoto: (Bitmap) -> Unit = {},
-    onPortionMultiplierChanged: (Double) -> Unit = {},
-    onFoodPhotoError: (Bitmap?, String) -> Unit = { _, _ -> },
-    onClearFoodPhotoAnalysis: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     var sheetVisible by rememberSaveable { mutableStateOf(false) }
-    var scannerAutoTrigger by rememberSaveable { mutableStateOf(ScannerAutoTrigger.NONE) }
     var sheetMealType by rememberSaveable { mutableStateOf(MealType.BREAKFAST) }
     var editingEntry by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var sheetInitialCatalogSelection by remember { mutableStateOf<Pair<FoodCatalogEntity, Double>?>(null) }
@@ -285,7 +272,6 @@ fun FoodDiaryScreen(
                         },
                         onCustomizeRecommendation = { rec ->
                             editingEntry = null
-                            scannerAutoTrigger = ScannerAutoTrigger.NONE
                             sheetMealType = rec.suggestedMealType
                             sheetInitialCatalogSelection = rec.food to rec.servingGrams
                             sheetVisible = true
@@ -293,19 +279,18 @@ fun FoodDiaryScreen(
                     )
                 }
 
-                // Prominent Food Photo Calorie Scanner Banner inside Meals page
+                // Prominent Manual Food Entry Banner inside Meals page
                 item {
                     CalorieFitCard(
                         onClick = {
                             editingEntry = null
                             sheetInitialCatalogSelection = null
-                            scannerAutoTrigger = ScannerAutoTrigger.NONE
                             sheetMealType = MealType.BREAKFAST
                             sheetVisible = true
                         },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                        modifier = Modifier.testTag("meals_scan_hero_card")
+                        modifier = Modifier.testTag("meals_add_food_hero_card")
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -320,20 +305,20 @@ fun FoodDiaryScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CameraAlt,
-                                    contentDescription = "Snap Food to Count Calories",
+                                    imageVector = Icons.Rounded.Restaurant,
+                                    contentDescription = "Log food by name and size",
                                     tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Snap Food to Count Calories",
+                                    text = "Log Food by Name & Size",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "Take a meal photo instead of manual entry — see daily budget impact",
+                                    text = "Enter food name, portion size, or quantity — see daily budget impact",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                 )
@@ -343,7 +328,7 @@ fun FoodDiaryScreen(
                                 color = MaterialTheme.colorScheme.primary
                             ) {
                                 Text(
-                                    text = "Scan",
+                                    text = "Add",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -395,15 +380,14 @@ fun FoodDiaryScreen(
                                 onClick = {
                                     editingEntry = null
                                     sheetInitialCatalogSelection = null
-                                    scannerAutoTrigger = ScannerAutoTrigger.NONE
                                     sheetMealType = meal
                                     sheetVisible = true
                                 },
                                 modifier = Modifier.testTag("diary_add_${meal.name.lowercase()}")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CameraAlt,
-                                    contentDescription = "Scan food photo for ${meal.title}",
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "Add food for ${meal.title}",
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -460,83 +444,44 @@ fun FoodDiaryScreen(
                 }
             }
 
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
                 CalorieFitPrimaryButton(
-                    text = "Scan Food",
+                    text = "Add Food",
                     onClick = {
                         editingEntry = null
                         sheetInitialCatalogSelection = null
-                        scannerAutoTrigger = ScannerAutoTrigger.NONE
                         sheetMealType = MealType.BREAKFAST
                         sheetVisible = true
                     },
                     leadingIcon = {
-                        Icon(imageVector = Icons.Rounded.CameraAlt, contentDescription = null)
+                        Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("diary_scan_food_button")
+                    modifier = Modifier.testTag("diary_add_food_button")
                 )
-                OutlinedButton(
-                    onClick = {
-                        editingEntry = null
-                        sheetInitialCatalogSelection = null
-                        scannerAutoTrigger = ScannerAutoTrigger.PICK_PHOTO
-                        sheetMealType = MealType.BREAKFAST
-                        sheetVisible = true
-                    },
-                    shape = RoundedCornerShape(26.dp),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                        .testTag("diary_pick_photo_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoLibrary,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        text = "Pick Photo",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
             }
         }
     }
 
     if (sheetVisible) {
-        FoodPhotoScannerSheet(
+        ManualFoodEntrySheet(
             initialMealType = sheetMealType,
             editingEntry = editingEntry,
             initialCatalogSelection = sheetInitialCatalogSelection,
+            recentFoods = recentFoods,
+            foodCatalogResults = foodCatalogResults,
+            allCatalogFoods = allCatalogFoods,
+            onFoodSearchQueryChanged = onFoodSearchQueryChanged,
             todayConsumedCalories = totals.calories,
             calorieTarget = calorieTarget,
-            photoAnalysisState = photoAnalysisState,
-            autoTrigger = scannerAutoTrigger,
-            onAnalyzePhoto = onAnalyzeFoodPhoto,
-            onPortionMultiplierChanged = onPortionMultiplierChanged,
-            onPhotoError = onFoodPhotoError,
-            onClearAnalysis = onClearFoodPhotoAnalysis,
             onDismiss = {
                 sheetVisible = false
-                scannerAutoTrigger = ScannerAutoTrigger.NONE
                 sheetInitialCatalogSelection = null
-                onClearFoodPhotoAnalysis()
             },
-            onSave = { mealType, name, serving, calories, protein, carbs, fat ->
+            onSave = { mealType, name, serving, calories, protein, carbs, fat, saveToCatalog, catalogServingGrams ->
                 onSaveFood(
                     editingEntry?.id,
                     mealType,
@@ -546,21 +491,17 @@ fun FoodDiaryScreen(
                     protein,
                     carbs,
                     fat,
-                    false,
-                    100.0
+                    saveToCatalog,
+                    catalogServingGrams
                 )
                 sheetVisible = false
-                scannerAutoTrigger = ScannerAutoTrigger.NONE
                 sheetInitialCatalogSelection = null
-                onClearFoodPhotoAnalysis()
             },
             onDelete = editingEntry?.let { entry ->
                 {
                     onDeleteFood(entry.id)
                     sheetVisible = false
-                    scannerAutoTrigger = ScannerAutoTrigger.NONE
                     sheetInitialCatalogSelection = null
-                    onClearFoodPhotoAnalysis()
                 }
             }
         )

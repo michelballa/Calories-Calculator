@@ -1268,10 +1268,11 @@ private fun MacroSummaryBadge(
 }
 
 @Composable
-private fun DailyBudgetImpactCard(
+internal fun DailyBudgetImpactCard(
     currentConsumed: Int,
     addedCalories: Int,
-    calorieTarget: Int
+    calorieTarget: Int,
+    modifier: Modifier = Modifier.testTag("scanner_calorie_impact_card")
 ) {
     if (calorieTarget <= 0) return
     val semantic = CalorieFitTheme.colors
@@ -1299,9 +1300,7 @@ private fun DailyBudgetImpactCard(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = containerBg,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("scanner_calorie_impact_card")
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
