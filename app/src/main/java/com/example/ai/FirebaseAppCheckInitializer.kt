@@ -18,32 +18,66 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+sealed interface FirebaseInitStatus {
+    data class Ready(val app: FirebaseApp) : FirebaseInitStatus
+    data class Failed(val reason: String, val cause: Throwable? = null) : FirebaseInitStatus
+}
+
 @SuppressLint("DiscouragedApi")
 fun ensureFirebaseAppInitialized(context: Context): FirebaseApp? {
+    return (ensureFirebaseAppInitializedWithStatus(context) as? FirebaseInitStatus.Ready)?.app
+}
+
+@SuppressLint("DiscouragedApi")
+fun ensureFirebaseAppInitializedWithStatus(context: Context): FirebaseInitStatus {
     val appContext = context.applicationContext ?: context
     return try {
         val existing = FirebaseApp.getApps(appContext).firstOrNull {
             it.name == FirebaseApp.DEFAULT_APP_NAME
         }
         if (existing != null) {
-            return existing
+            return FirebaseInitStatus.Ready(existing)
         }
 
-        FirebaseApp.initializeApp(appContext)?.let { return it }
+        val defaultInitError: Throwable? = try {
+            FirebaseApp.initializeApp(appContext)?.let { return FirebaseInitStatus.Ready(it) }
+            null
+        } catch (t: Throwable) {
+            t
+        }
+
+        val applicationId = resolveGoogleServiceString(appContext, "google_app_id")
+        val apiKey = resolveGoogleServiceString(appContext, "google_api_key")
+        if (applicationId == null || apiKey == null) {
+            val missingKeys = buildList {
+                if (applicationId == null) add("google_app_id")
+                if (apiKey == null) add("google_api_key")
+            }.joinToString(", ")
+            val detail = buildString {
+                append("Firebase config missing from APK resources ($missingKeys) ")
+                append("for package '${appContext.packageName}'. ")
+                append("Ensure app/google-services.json is included when building or exporting the APK.")
+                if (defaultInitError != null) {
+                    append(" (${defaultInitError::class.java.simpleName}: ${defaultInitError.message})")
+                }
+            }
+            Log.e(TAG, detail, defaultInitError)
+            return FirebaseInitStatus.Failed(detail, defaultInitError)
+        }
 
         val fallbackOptions = buildFirebaseOptionsFromResources(appContext)
         if (fallbackOptions != null) {
-            FirebaseApp.initializeApp(appContext, fallbackOptions)
+            val app = FirebaseApp.initializeApp(appContext, fallbackOptions)
+            FirebaseInitStatus.Ready(app)
         } else {
-            Log.e(
-                TAG,
-                "Default FirebaseApp failed to initialize: missing google_app_id or google_api_key resources."
-            )
-            null
+            val detail = "Could not build FirebaseOptions from package resources for '${appContext.packageName}'."
+            Log.e(TAG, detail, defaultInitError)
+            FirebaseInitStatus.Failed(detail, defaultInitError)
         }
     } catch (e: Exception) {
-        Log.e(TAG, "Failed to initialize default FirebaseApp", e)
-        null
+        val detail = "Firebase initialization failed (${e::class.java.simpleName}: ${e.message ?: "unknown error"})."
+        Log.e(TAG, detail, e)
+        FirebaseInitStatus.Failed(detail, e)
     }
 }
 
@@ -68,6 +102,7 @@ internal fun buildFirebaseOptionsFromResources(context: Context): FirebaseOption
 private fun resolveGoogleServiceString(context: Context, key: String): String? {
     val packagesToCheck = linkedSetOf(
         context.packageName,
+        context.applicationInfo?.packageName.orEmpty(),
         BuildConfig.APPLICATION_ID,
         "com.example"
     )

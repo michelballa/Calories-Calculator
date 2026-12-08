@@ -1,12 +1,16 @@
 package com.example
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.Resources
 import androidx.test.core.app.ApplicationProvider
 import com.example.ai.FirebaseFoodPhotoCalorieAnalyzer
+import com.example.ai.FirebaseInitStatus
 import com.example.ai.buildFirebaseOptionsFromResources
 import com.example.ai.configureAppCheck
 import com.example.ai.ensureFirebaseAppInitialized
+import com.example.ai.ensureFirebaseAppInitializedWithStatus
 import com.google.firebase.FirebaseApp
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,6 +52,28 @@ class FirebaseInitializationTest {
         assertNotNull(app)
         assertEquals(FirebaseApp.DEFAULT_APP_NAME, app!!.name)
         assertEquals(FirebaseApp.getInstance().persistenceKey, app.persistenceKey)
+    }
+
+    @Test
+    fun `ensureFirebaseAppInitializedWithStatus reports missing resource names clearly`() {
+        FirebaseApp.clearInstancesForTest()
+        val emptyResources = object : Resources(
+            context.resources.assets,
+            context.resources.displayMetrics,
+            context.resources.configuration
+        ) {
+            override fun getIdentifier(name: String?, defType: String?, defPackage: String?): Int = 0
+        }
+        val contextWithoutFirebaseRes = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getResources(): Resources = emptyResources
+        }
+
+        val status = ensureFirebaseAppInitializedWithStatus(contextWithoutFirebaseRes)
+        assertTrue(status is FirebaseInitStatus.Failed)
+        val failed = status as FirebaseInitStatus.Failed
+        assertTrue(failed.reason.contains("google_app_id"))
+        assertTrue(failed.reason.contains("google_api_key"))
     }
 
     @Test

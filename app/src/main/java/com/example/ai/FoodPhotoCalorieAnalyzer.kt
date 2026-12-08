@@ -225,11 +225,13 @@ class FirebaseFoodPhotoCalorieAnalyzer : FoodPhotoCalorieAnalyzer {
 
     private fun ensureFirebaseReady() {
         val context = appContext ?: return
-        val app = ensureFirebaseAppInitialized(context)
-        if (app == null && FirebaseApp.getApps(context).isEmpty()) {
-            throw IllegalStateException(
-                "Firebase is not configured for this build. Please verify Firebase configuration resources and try again."
-            )
+        when (val status = ensureFirebaseAppInitializedWithStatus(context)) {
+            is FirebaseInitStatus.Ready -> Unit
+            is FirebaseInitStatus.Failed -> {
+                if (FirebaseApp.getApps(context).isEmpty()) {
+                    throw IllegalStateException(status.reason, status.cause)
+                }
+            }
         }
     }
 
